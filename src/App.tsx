@@ -22,10 +22,10 @@ import { StatusPingView } from './components/StatusPingView';
 export default function App() {
   const [activeView, setActiveView] = useState<number>(1);
 
-  const [announcement, setAnnouncement] = useState('');
   const [initialRoute] = useState(getInitialRouteState);
   const [origin, setOrigin] = useState(initialRoute.origin);
   const [destination, setDestination] = useState(initialRoute.destination);
+  const [announcement, setAnnouncement] = useState('');
   const [travelTime, setTravelTime] = useState(initialRoute.travelTime);
   useRouteQuerySync(origin, destination, travelTime);
   const [rainMode, setRainMode] = useState(false);
@@ -41,6 +41,7 @@ export default function App() {
 
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const activeRequestRef = useRef<AbortController | null>(null);
   const [selectedTimeShift, setSelectedTimeShift] = useState<TimeShiftOption | null>(null);
   const [selectedTrip, setSelectedTrip] = useState<ScheduleRow | null>(null);
 
@@ -68,6 +69,9 @@ export default function App() {
   }, [origin, destination]);
 
   const handleAnalyze = async () => {
+    activeRequestRef.current?.abort();
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
     const request = ++latestRequest.current;
     setIsLoading(true);
     try {
@@ -81,10 +85,11 @@ export default function App() {
         tone: 'casual',
         useBackend,
         backendBaseUrl,
+        signal: controller.signal,
         rainMode,
       });
-      // A slower, older request must not overwrite the current Rain Mode result.
-      if (request !== latestRequest.current) return;
+      // A slower, older request must not overwrite the current result.
+      if (controller.signal.aborted || request !== latestRequest.current) return;
       setAnalysisResult(res);
       if (res.timeShifts.length > 0) {
         const best = res.timeShifts.find(t => t.isBestWindow) || res.timeShifts[0];
@@ -94,14 +99,22 @@ export default function App() {
         setSelectedTrip(res.schedules[0]);
       }
     } catch (err) {
+      if (controller.signal.aborted) return;
       console.error(err);
     } finally {
-      if (request === latestRequest.current) setIsLoading(false);
+      if (activeRequestRef.current === controller) {
+        activeRequestRef.current = null;
+        setIsLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     handleAnalyze();
+    return () => {
+      activeRequestRef.current?.abort();
+      activeRequestRef.current = null;
+    };
   }, [modeFilter, origin, destination, travelTime, bufferMinutes, rawAdvisoriesText, rainMode]);
 
   const handleTestConnection = async () => {

@@ -1,11 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-<<<<<<< HEAD
-import { analyzeCommuteClient, analyzeCommuteLocal, calculateFeederBuffer, createDepartureReminderIcs, formatWhatsAppSummary, parseClock, normalizeTimeInput, assessBestFeeders } from '../src/services/commuteAnalyzer';
+import { analyzeCommuteClient, analyzeCommuteLocal, calculateFeederBuffer, createDepartureReminderIcs, formatWhatsAppSummary, inferTripDirection, parseClock, normalizeTimeInput, assessBestFeeders } from '../src/services/commuteAnalyzer';
 import { BEST_BUS_ROUTES } from '../src/data/mumbaiTransitData';
-=======
-import { analyzeCommuteClient, analyzeCommuteLocal, calculateFeederBuffer, createDepartureReminderIcs, formatWhatsAppSummary, inferTripDirection, parseClock } from '../src/services/commuteAnalyzer';
->>>>>>> d11fdb6 (feat(analyzer): add UP/DOWN direction and FAST/SLOW track filtering)
 
 const base = { origin: 'Bhandup', destination: 'CSMT', departure_time: '12:30 PM', buffer_minutes: 30, mode: 'All' as const };
 
@@ -139,7 +135,6 @@ test('filters BEST feeder routes accurately in BEST mode', () => {
   assert.ok(result.schedules.every(s => s.mode === 'BEST'));
 });
 
-<<<<<<< HEAD
 test('shows Dadar, Kurla and CSMT station access advisories on the Bhandup-CSMT route', () => {
   const result = analyzeCommuteLocal({
     ...base,
@@ -273,8 +268,8 @@ test('IST calendar reminder rolls DTEND into the next calendar day', () => {
   assert.match(calendar, /BEGIN:VTIMEZONE\r\nTZID:Asia\/Kolkata/);
   assert.match(calendar, /DTSTART;TZID=Asia\/Kolkata:20261203T235000/);
   assert.match(calendar, /DTEND;TZID=Asia\/Kolkata:20261204T000500/);
+});
 
-=======
 test('filters reverse-direction blocks and supports Fast/Slow track filtering', () => {
   assert.equal(inferTripDirection('Bhandup', 'CSMT', 'Central'), 'UP');
   assert.equal(inferTripDirection('CSMT', 'Kalyan', 'Central'), 'DOWN');
@@ -294,5 +289,4 @@ test('filters reverse-direction blocks and supports Fast/Slow track filtering', 
   const upSlowTrip = analyzeCommuteLocal({ ...base, trackPreference: 'SLOW', advisories_text: upFastBlock });
   assert.equal(upSlowTrip.matchedAlerts.length, 0);
   assert.equal(upSlowTrip.filteredAlerts[0]?.ignoreReason, 'Other Track');
->>>>>>> d11fdb6 (feat(analyzer): add UP/DOWN direction and FAST/SLOW track filtering)
 });

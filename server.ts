@@ -16,12 +16,8 @@ export function createApp() {
     if (b.mode !== undefined && !['All', 'Train', 'BEST'].includes(b.mode)) return res.status(400).json({ error: 'mode must be All, Train, or BEST' });
     if (b.track_preference !== undefined && !['FAST', 'SLOW', 'ALL'].includes(b.track_preference)) return res.status(400).json({ error: 'track_preference must be FAST, SLOW, or ALL' });
     if (b.advisories_text !== undefined && typeof b.advisories_text !== 'string') return res.status(400).json({ error: 'advisories_text must be a string' });
-<<<<<<< HEAD
     if (b.rain_mode !== undefined && typeof b.rain_mode !== 'boolean') return res.status(400).json({ error: 'rain_mode must be a boolean' });
-    const input: AnalyzeInput = { origin: b.origin.trim(), destination: b.destination.trim(), departure_time: normalizedDepartureTime, buffer_minutes: b.buffer_minutes ?? 30, mode: b.mode ?? 'All', advisories_text: b.advisories_text ?? '', tone: b.tone === 'formal' ? 'formal' : 'casual', rain_mode: b.rain_mode === true };
-=======
-    const input: AnalyzeInput = { origin: b.origin.trim(), destination: b.destination.trim(), departure_time: normalizedDepartureTime, buffer_minutes: b.buffer_minutes ?? 30, mode: b.mode ?? 'All', trackPreference: b.track_preference ?? 'ALL', advisories_text: b.advisories_text ?? '', tone: b.tone === 'formal' ? 'formal' : 'casual' };
->>>>>>> d11fdb6 (feat(analyzer): add UP/DOWN direction and FAST/SLOW track filtering)
+    const input: AnalyzeInput = { origin: b.origin.trim(), destination: b.destination.trim(), departure_time: normalizedDepartureTime, buffer_minutes: b.buffer_minutes ?? 30, mode: b.mode ?? 'All', trackPreference: b.track_preference ?? 'ALL', advisories_text: b.advisories_text ?? '', tone: b.tone === 'formal' ? 'formal' : 'casual', rain_mode: b.rain_mode === true };
     try {
       const result = analyzeCommuteLocal(input);
       const { matchedAlerts, filteredAlerts, timeShifts, reroutes, statusPingMessage, mapAlerts, ...rest } = result;
