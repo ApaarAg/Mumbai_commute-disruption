@@ -3,6 +3,7 @@ import type { AnalysisResult, ScheduleRow, CommuteModeFilter, SeverityType, Corr
 
 
 import type { AnalysisResult, ScheduleRow, CommuteModeFilter, SeverityType, CorridorType, StationAccessAdvisory, BestBusRoute, FeederAssessment, TrackType, DirectionType } from '../types/commute';
+import { formatCount } from '../utils/formatCount';
 import { assessWaterloggingRisk, monsoonDelayMins, type WaterloggingAssessment } from './waterloggingRisk';
 import type { WaterloggingHotspot } from '../data/waterloggingHotspots';
  main
@@ -370,11 +371,15 @@ export function analyzeCommuteLocal(request: AnalyzeInput): AnalysisResult {
   const fastBlocked = matchedAlerts.some(a => a.trackType === 'FAST');
   const verdict = impacted ? 'REROUTE NEEDED' as const : 'NO IMPACT' as const;
   const ping = impacted ? `Commute ${request.origin} to ${request.destination}: disruption detected. Consider a reroute.` : `Commute ${request.origin} to ${request.destination}: no matching disruption found.`;
+ fix/80-pluralize-counts
+  const result: AnalysisResult = { verdict, stationAccessAdvisories, estimatedDelay: impacted ? `+${ADVISORY_DELAY_MINS}m` : '0 mins', matchedCount: matchedAlerts.length, filteredCount: filteredAlerts.length, explanation: impacted ? `${formatCount(matchedAlerts.length, 'advisory matches', 'advisories match')} the route and departure window.` : 'No advisory matches this route and departure window.', alternativeAction: impacted ? (fastBlocked ? 'Fast track blocked — divert to Slow line or BEST alternative.' : 'Consider Fast Local or a BEST alternative.') : 'Proceed as planned.', matchedAlerts, filteredAlerts, schedules, mapAlerts: matchedAlerts.map(a => ({ from: a.affectedSegment.from, to: a.affectedSegment.to, corridor: a.corridor, severity: a.severity })), timeShifts, reroutes: rerouteOptions, feederRoutes, statusPingMessage: { casual: ping, formal: ping }, engineMode: 'Backend API' };
+
  aditya1/midnight-rollover-ist-ics
   return { verdict, stationAccessAdvisories, estimatedDelay: impacted ? '+25m' : '0 mins', matchedCount: matchedAlerts.length, filteredCount: filteredAlerts.length, explanation: impacted ? `${matchedAlerts.length} advisory matches the route and departure window.` : 'No advisory matches this route and departure window.', alternativeAction: impacted ? 'Consider Fast Local or a BEST alternative.' : 'Proceed as planned.', matchedAlerts, filteredAlerts, schedules, mapAlerts: matchedAlerts.map(a => ({ from: a.affectedSegment.from, to: a.affectedSegment.to, corridor: a.corridor, severity: a.severity })), timeShifts, reroutes: rerouteOptions, feederRoutes, statusPingMessage: { casual: ping, formal: ping }, engineMode: 'Backend API' };
 
 
   const result: AnalysisResult = { verdict, stationAccessAdvisories, estimatedDelay: impacted ? `+${ADVISORY_DELAY_MINS}m` : '0 mins', matchedCount: matchedAlerts.length, filteredCount: filteredAlerts.length, explanation: impacted ? `${matchedAlerts.length} advisory matches the route and departure window.` : 'No advisory matches this route and departure window.', alternativeAction: impacted ? (fastBlocked ? 'Fast track blocked — divert to Slow line or BEST alternative.' : 'Consider Fast Local or a BEST alternative.') : 'Proceed as planned.', matchedAlerts, filteredAlerts, schedules, mapAlerts: matchedAlerts.map(a => ({ from: a.affectedSegment.from, to: a.affectedSegment.to, corridor: a.corridor, severity: a.severity })), timeShifts, reroutes: rerouteOptions, feederRoutes, statusPingMessage: { casual: ping, formal: ping }, engineMode: 'Backend API' };
+ main
   return risk ? applyMonsoonRisk(result, request, dep, impacted, risk) : result;
  main
 }
