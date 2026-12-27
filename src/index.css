@@ -5,3 +5,11 @@
   outline: 3px solid #1d4ed8;
   outline-offset: 3px;
 }
+
+/* Bound station picker dropdown list on short mobile viewports (< 700px) with internal scrolling. */
+.station-dropdown-list {
+  max-height: min(240px, 40vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
