@@ -7,6 +7,8 @@ export type VerdictLevel = 'NO IMPACT' | 'MINOR DELAY' | 'REROUTE NEEDED';
 export type SeverityType = 'Block' | 'Cancellation' | 'Diversion' | 'Delay' | 'Maintenance' | 'General';
 export type CorridorType = 'Central' | 'Western' | 'Harbour' | 'Trans-Harbour' | 'BEST' | 'General';
 export type CommuteModeFilter = 'All' | 'Train' | 'BEST';
+export type TrackType = 'FAST' | 'SLOW' | 'ALL';
+export type DirectionType = 'UP' | 'DOWN' | 'BOTH';
 
 export interface StationNode {
   id: string;
@@ -77,6 +79,8 @@ export interface AdvisoryItem {
   rawText: string;
   corridor: CorridorType;
   severity: SeverityType;
+  trackType?: TrackType;
+  direction?: DirectionType;
   affectedSegment: StationSegment;
   timeWindow: TimeWindow;
   summary: string;
@@ -185,4 +189,11 @@ verdict: VerdictLevel;
     formal: string;
   };
   engineMode: 'Client Preview' | 'Backend API' | 'fallback';
+  /** Present only when Monsoon / Rain Mode was requested. */
+  monsoon?: {
+    hotspots: { id: string; name: string; severity: 'low' | 'moderate' | 'high' | 'critical' }[];
+    multiplier: number;
+    affectsRail: boolean;
+    addedDelayMins: number;
+  };
 }

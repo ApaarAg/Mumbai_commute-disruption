@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { CORRIDOR_STATIONS } from '../services/commuteAnalyzer';
 import { CommuteModeFilter, ScheduleRow } from '../types/commute';
+import { StationSelect } from './StationSelect';
 
 interface TripPlannerPanelProps {
   origin: string;
@@ -173,14 +174,12 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-[1fr,auto,1fr] gap-2 items-center">
               <div>
                 <label htmlFor="trip-origin" className="block text-xs font-semibold text-slate-600 mb-1">Origin Station</label>
-                <select
+                <StationSelect
                   id="trip-origin"
                   value={origin}
-                  onChange={(e) => setOrigin(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:outline-none"
-                >
-                  {stationOptions.map(st => <option key={st} value={st}>{st}</option>)}
-                </select>
+                  options={stationOptions}
+                  onChange={setOrigin}
+                />
                 <button type="button" onClick={detectNearestStation} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-bold text-sky-800"><MapPin className="h-3.5 w-3.5"/>Detect Nearest Station</button>
               </div>
 
@@ -198,14 +197,12 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
 
               <div>
                 <label htmlFor="trip-destination" className="block text-xs font-semibold text-slate-600 mb-1">Destination Station</label>
-                <select
+                <StationSelect
                   id="trip-destination"
                   value={destination}
-                  onChange={(e) => setDestination(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:outline-none"
-                >
-                  {stationOptions.map(st => <option key={st} value={st}>{st}</option>)}
-                </select>
+                  options={stationOptions}
+                  onChange={setDestination}
+                />
               </div>
             </div>
 
