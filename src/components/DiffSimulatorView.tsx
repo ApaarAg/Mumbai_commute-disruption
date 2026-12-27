@@ -132,11 +132,14 @@ export const DiffSimulatorView: React.FC<DiffSimulatorViewProps> = ({
               {visibleAlerts.map((alert) => {
                 const isSevere = alert.severity === 'Block' || alert.severity === 'Cancellation';
                 const isCaution = alert.severity === 'Diversion' || alert.severity === 'Delay';
-                const hasSegment = Boolean(alert.affectedSegment.from || alert.affectedSegment.to);
+                const hasSegment = Boolean(alert.affectedSegment?.from?.trim() || alert.affectedSegment?.to?.trim());
                 const corridorLabel = alert.corridor === 'BEST' ? 'BEST Bus' : alert.corridor === 'General' ? 'General' : `${alert.corridor} Line`;
+                const detailText = alert.rawText?.trim();
+                const summaryText = alert.summary?.trim() || detailText || 'Details currently unavailable — check official updates.';
+                const matchReason = alert.matchReason?.trim();
 
                 return (
-                  <article key={alert.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <article key={alert.id} className="min-h-40 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-xs text-slate-900">
                         {corridorLabel}
@@ -154,24 +157,24 @@ export const DiffSimulatorView: React.FC<DiffSimulatorViewProps> = ({
                       </div>
                     </div>
 
-                    <p className={`text-xs font-bold ${isSevere ? 'text-rose-700' : isCaution ? 'text-amber-800' : 'text-slate-700'}`}>
-                      {alert.summary}
+                    <p className={`min-h-10 text-xs font-bold leading-5 ${isSevere ? 'text-rose-700' : isCaution ? 'text-amber-800' : 'text-slate-700'}`}>
+                      {summaryText}
                     </p>
 
-                    {alert.rawText && alert.rawText !== alert.summary && (
-                      <p className="text-[11px] text-slate-600 leading-relaxed">{alert.rawText}</p>
+                    {detailText && detailText !== summaryText && (
+                      <p className="text-[11px] text-slate-600 leading-relaxed">{detailText}</p>
                     )}
 
                     {hasSegment && (
                       <div className="p-2 rounded-xl bg-slate-900 text-slate-100 font-mono text-[11px] flex items-center justify-between gap-2">
-                        <span>{alert.affectedSegment.from || '—'}</span>
+                        <span>{alert.affectedSegment.from?.trim() || '—'}</span>
                         <span className={isSevere ? 'text-rose-400' : isCaution ? 'text-amber-400' : 'text-slate-400'}>--- X ---</span>
-                        <span>{alert.affectedSegment.to || '—'}</span>
+                        <span>{alert.affectedSegment.to?.trim() || '—'}</span>
                       </div>
                     )}
 
-                    {alert.matchReason && (
-                      <p className="text-[10px] text-slate-500">{alert.matchReason}</p>
+                    {matchReason && (
+                      <p className="text-[10px] text-slate-500">{matchReason}</p>
                     )}
 
                     {alert.timeWindow.isSpecified && (

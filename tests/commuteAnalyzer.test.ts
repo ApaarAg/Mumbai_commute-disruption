@@ -290,3 +290,26 @@ test('filters reverse-direction blocks and supports Fast/Slow track filtering', 
   assert.equal(upSlowTrip.matchedAlerts.length, 0);
   assert.equal(upSlowTrip.filteredAlerts[0]?.ignoreReason, 'Other Track');
 });
+
+test('matches a wide overnight block on both sides of midnight', () => {
+  const advisory = '[Central Line] Night block between Matunga and Mulund from 11:30 PM to 01:30 AM.';
+  for (const departure_time of ['11:45 PM', '11:50 PM', '12:15 AM', '01:00 AM']) {
+    const result = analyzeCommuteLocal({ ...base, departure_time, advisories_text: advisory });
+    assert.equal(result.matchedAlerts.length, 1, `${departure_time} should match the overnight block`);
+  }
+  const outside = analyzeCommuteLocal({ ...base, departure_time: '02:30 AM', advisories_text: advisory });
+  assert.equal(outside.matchedAlerts.length, 0);
+  assert.equal(outside.filteredAlerts[0]?.ignoreReason, 'Outside Travel Window');
+});
+
+test('ICS reminder rolls to the next IST day once the departure time has passed', () => {
+  const calendar = createDepartureReminderIcs({
+    origin: 'Bhandup', destination: 'CSMT', departureTime: '11:45 PM',
+    recommendedWindow: { label: 'BEST WINDOW', departureTime: '11:45 PM' },
+    // 2026-12-18 23:50 IST: tonight's 11:45 PM IST departure is already gone.
+    eventDate: new Date('2026-12-18T18:20:00Z'),
+  });
+  assert.match(calendar, /DTSTART;TZID=Asia\/Kolkata:20261219T234500/);
+  assert.match(calendar, /DTEND;TZID=Asia\/Kolkata:20261220T000000/);
+  assert.doesNotMatch(calendar, /DTSTAMP:[^\r]+\r\nDTSTART:\d/);
+});
