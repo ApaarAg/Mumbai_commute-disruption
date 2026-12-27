@@ -19,6 +19,7 @@ import { SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK } from '../services/commuteAn
 import { loadAllPresets, saveCustomPreset, deleteCustomPreset, type CommutePreset } from '../data/presets';
 import { AnalysisResult, CommuteModeFilter, ScheduleRow } from '../types/commute';
 import { TripPlannerPanel } from './TripPlannerPanel';
+import { formatCount } from '../utils/formatCount';
 
 interface OverviewWorkbenchProps {
   origin: string;
@@ -262,7 +263,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
 
         <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
           {analysisResult
-            ? `Commute verdict: ${analysisResult.verdict}. ${analysisResult.matchedCount} matched disruptions.`
+            ? `Commute verdict: ${analysisResult.verdict}. ${formatCount(analysisResult.matchedCount, 'matched disruption', 'matched disruptions')}.`
             : isLoading ? 'Checking disruptions for your route.' : ''}
         </p>
 

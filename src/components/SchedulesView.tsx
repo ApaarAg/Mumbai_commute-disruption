@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { BEST_BUS_ROUTES } from '../data/mumbaiTransitData';
 import { ScheduleRow } from '../types/commute';
+import { formatCount } from '../utils/formatCount';
 
 interface SchedulesViewProps {
   schedules: ScheduleRow[];
@@ -48,7 +49,7 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
 
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {serviceFilter === 'All' ? 'All services' : serviceFilter === 'Train' ? 'Suburban trains' : 'BEST buses'}:
-        {' '}{visibleSchedules.length} available schedule rows.
+        {' '}{formatCount(visibleSchedules.length, 'available schedule row', 'available schedule rows')}.
         {selectedRow ? ` Selected service ${selectedRow.lineOrRoute}, ${selectedRow.status}.` : ''}
       </p>
 
