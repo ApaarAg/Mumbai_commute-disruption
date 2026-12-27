@@ -120,6 +120,29 @@ test('clearing all filters restores the complete original disruption list', () =
   assert.deepEqual(filterMatchedAlerts(sampleAlerts, [], []), sampleAlerts);
 });
 
+test('empty, whitespace-only, and null advisory text renders the fallback in a uniform card', () => {
+  const blankAlerts = ['', '   ', null].map((summary, index) => ({
+    ...sampleAlerts[0],
+    id: `blank-${index}`,
+    summary,
+    rawText: index === 1 ? ' \n\t ' : '',
+  })) as unknown as MatchedAdvisory[];
+
+  const html = renderView(blankAlerts);
+  const fallback = 'Details currently unavailable — check official updates.';
+  assert.equal(html.split(fallback).length - 1, blankAlerts.length);
+  assert.equal(html.split('min-h-40').length - 1, blankAlerts.length);
+  assert.equal(html.split('min-h-10').length - 1, blankAlerts.length);
+});
+
+test('a blank summary uses non-empty advisory detail instead of rendering blank space', () => {
+  const detail = 'Harbour line services are suspended between Vadala Road and Mankhurd.';
+  const html = renderView([{ ...sampleAlerts[0], summary: '  ', rawText: `  ${detail}  ` }]);
+
+  assert.equal(html.split(detail).length - 1, 1);
+  assert.ok(!html.includes('Details currently unavailable'));
+});
+
 test('genuinely empty source list renders no-disruptions status instead of filter empty state', () => {
   assert.deepEqual(filterMatchedAlerts([], [], []), []);
   assert.deepEqual(filterMatchedAlerts([], ['Harbour'], ['Block']), []);
