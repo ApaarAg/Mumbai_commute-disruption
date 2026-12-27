@@ -4,8 +4,23 @@
  */
 
 import React, { useState } from 'react';
-import { AnalysisResult, TimeShiftOption } from '../types/commute';
+import { AnalysisResult, CorridorType, MatchedAdvisory, SeverityType, TimeShiftOption } from '../types/commute';
 import { BestFeederStatusPanel, ShareCalendarExport } from './SimulatorVerdictPanel';
+
+const CORRIDOR_FILTERS: CorridorType[] = ['Central', 'Western', 'Harbour', 'Trans-Harbour', 'BEST', 'General'];
+const SEVERITY_FILTERS: SeverityType[] = ['Block', 'Cancellation', 'Diversion', 'Delay', 'Maintenance', 'General'];
+
+export function filterMatchedAlerts(
+  alerts: MatchedAdvisory[],
+  corridors: CorridorType[],
+  severities: SeverityType[],
+): MatchedAdvisory[] {
+  return alerts.filter(
+    (alert) =>
+      (corridors.length === 0 || corridors.includes(alert.corridor)) &&
+      (severities.length === 0 || severities.includes(alert.severity)),
+  );
+}
 
 interface DiffSimulatorViewProps {
   analysisResult: AnalysisResult;
@@ -26,46 +41,149 @@ export const DiffSimulatorView: React.FC<DiffSimulatorViewProps> = ({
   departureTime,
 }) => {
   const [sliderVal, setSliderVal] = useState(50);
+  const [selectedCorridors, setSelectedCorridors] = useState<CorridorType[]>([]);
+  const [selectedSeverities, setSelectedSeverities] = useState<SeverityType[]>([]);
+
+  const matchedAlerts = analysisResult.matchedAlerts;
+  const hasActiveFilters = selectedCorridors.length > 0 || selectedSeverities.length > 0;
+  const visibleAlerts = filterMatchedAlerts(matchedAlerts, selectedCorridors, selectedSeverities);
+
+  const toggleFilter = <T extends string>(current: T[], value: T, setter: React.Dispatch<React.SetStateAction<T[]>>) =>
+    setter(current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
+
+  const handleResetFilters = () => {
+    setSelectedCorridors([]);
+    setSelectedSeverities([]);
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-12">
-      
+
       {/* COLUMN 1: MATCHED DISRUPTION DIFF (col-span-4) */}
       <section className="lg:col-span-4 space-y-6">
-        <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider">MATCHED DISRUPTION DIFF</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider">MATCHED DISRUPTION DIFF</h3>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="text-[11px] font-bold text-[#2563EB] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] rounded"
+            >
+              Reset Filters
+            </button>
+          )}
+        </div>
 
         <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-slate-200/80 shadow-xl space-y-4">
-          <div className="p-4 rounded-2xl bg-slate-50 border space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-xs text-slate-900">Central Line (Bhandup → CSMT)</span>
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse" />
+          <div className="space-y-2.5">
+            <div role="group" aria-label="Filter disruptions by corridor" className="flex flex-wrap gap-1.5">
+              {CORRIDOR_FILTERS.map((corridor) => {
+                const active = selectedCorridors.includes(corridor);
+                return (
+                  <button
+                    key={corridor}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleFilter(selectedCorridors, corridor, setSelectedCorridors)}
+                    className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
+                      active
+                        ? 'bg-[#2563EB] border-[#2563EB] text-white'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {corridor}
+                  </button>
+                );
+              })}
             </div>
-            <p className="text-xs text-rose-700 font-bold">Matunga-Mulund mega-block</p>
-            <div className="p-2 rounded-xl bg-slate-900 text-slate-100 font-mono text-[11px] flex items-center justify-between">
-              <span>Bhandup</span>
-              <span className="text-rose-400">--- X ---</span>
-              <span>Dadar</span>
-              <span>---</span>
-              <span>CSMT</span>
+
+            <div role="group" aria-label="Filter disruptions by severity" className="flex flex-wrap gap-1.5">
+              {SEVERITY_FILTERS.map((severity) => {
+                const active = selectedSeverities.includes(severity);
+                return (
+                  <button
+                    key={severity}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleFilter(selectedSeverities, severity, setSelectedSeverities)}
+                    className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
+                      active
+                        ? 'bg-slate-900 border-slate-900 text-white'
+                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {severity}
+                  </button>
+                );
+              })}
             </div>
-            <span className="text-[10px] text-slate-400 block pt-1">Parsed Times: 11:05 AM -- 3:55 PM</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 border space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-xs text-slate-900">BEST Bus (398 Ltd)</span>
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+          {matchedAlerts.length === 0 ? (
+            <p role="status" aria-live="polite" aria-atomic="true" className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs font-semibold text-slate-600">
+              No matched disruptions for this route and time window.
+            </p>
+          ) : visibleAlerts.length === 0 ? (
+            <p role="status" aria-live="polite" aria-atomic="true" className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs font-bold text-slate-800">
+              No disruptions match your filters
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {visibleAlerts.map((alert) => {
+                const isSevere = alert.severity === 'Block' || alert.severity === 'Cancellation';
+                const isCaution = alert.severity === 'Diversion' || alert.severity === 'Delay';
+                const hasSegment = Boolean(alert.affectedSegment.from || alert.affectedSegment.to);
+                const corridorLabel = alert.corridor === 'BEST' ? 'BEST Bus' : alert.corridor === 'General' ? 'General' : `${alert.corridor} Line`;
+
+                return (
+                  <article key={alert.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-xs text-slate-900">
+                        {corridorLabel}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          isSevere ? 'bg-rose-100 text-rose-800' : isCaution ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700'
+                        }`}>
+                          {alert.severity}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={`w-2.5 h-2.5 rounded-full ${isSevere ? 'bg-rose-600 animate-pulse' : isCaution ? 'bg-amber-500' : 'bg-slate-400'}`}
+                        />
+                      </div>
+                    </div>
+
+                    <p className={`text-xs font-bold ${isSevere ? 'text-rose-700' : isCaution ? 'text-amber-800' : 'text-slate-700'}`}>
+                      {alert.summary}
+                    </p>
+
+                    {alert.rawText && alert.rawText !== alert.summary && (
+                      <p className="text-[11px] text-slate-600 leading-relaxed">{alert.rawText}</p>
+                    )}
+
+                    {hasSegment && (
+                      <div className="p-2 rounded-xl bg-slate-900 text-slate-100 font-mono text-[11px] flex items-center justify-between gap-2">
+                        <span>{alert.affectedSegment.from || '—'}</span>
+                        <span className={isSevere ? 'text-rose-400' : isCaution ? 'text-amber-400' : 'text-slate-400'}>--- X ---</span>
+                        <span>{alert.affectedSegment.to || '—'}</span>
+                      </div>
+                    )}
+
+                    {alert.matchReason && (
+                      <p className="text-[10px] text-slate-500">{alert.matchReason}</p>
+                    )}
+
+                    {alert.timeWindow.isSpecified && (
+                      <span className="text-[10px] text-slate-400 block pt-1">
+                        Parsed Times: {alert.timeWindow.start} -- {alert.timeWindow.end}
+                      </span>
+                    )}
+                  </article>
+                );
+              })}
             </div>
-            <p className="text-xs text-amber-800 font-bold">JVLR diversion, JVlber Prartiod, Inega Matunga-Mulund mega-block.</p>
-            <div className="p-2 rounded-xl bg-slate-900 text-slate-100 font-mono text-[11px] flex items-center justify-between">
-              <span>Bhandup</span>
-              <span className="text-amber-400">--- X ---</span>
-              <span>Dadar</span>
-              <span>---</span>
-              <span>CSMT</span>
-            </div>
-            <span className="text-[10px] text-slate-400 block pt-1">Parsed Times: 10:00 AM -- 4:00 PM</span>
-          </div>
+          )}
         </div>
       </section>
 
