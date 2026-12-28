@@ -2,6 +2,7 @@ import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { analyzeCommuteLocal, parseClock, type AnalyzeInput } from './src/services/commuteAnalyzer';
 import { normalizeClockInput } from './src/utils/timeParser';
+import { areSameStation, SAME_STATION_ERROR } from './src/utils/stationSelect';
 
 export function createApp() {
   const app = express();
@@ -10,6 +11,7 @@ export function createApp() {
   app.post('/api/analyze', (req, res) => {
     const b = req.body ?? {};
     if (typeof b.origin !== 'string' || !b.origin.trim() || typeof b.destination !== 'string' || !b.destination.trim()) return res.status(400).json({ error: 'origin and destination are required strings' });
+    if (areSameStation(b.origin, b.destination)) return res.status(400).json({ error: SAME_STATION_ERROR });
     const normalizedDepartureTime = typeof b.departure_time === 'string' ? normalizeClockInput(b.departure_time) : null;
     if (normalizedDepartureTime === null || parseClock(normalizedDepartureTime) === null) return res.status(400).json({ error: 'departure_time must use a valid 12-hour or 24-hour clock, for example 08:45 AM or 21:30' });
     if (b.buffer_minutes !== undefined && (!Number.isInteger(b.buffer_minutes) || b.buffer_minutes < 0 || b.buffer_minutes > 240)) return res.status(400).json({ error: 'buffer_minutes must be an integer from 0 to 240' });
