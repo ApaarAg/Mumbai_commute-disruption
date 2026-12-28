@@ -89,3 +89,27 @@ test('POST /api/analyze rejects genuinely invalid clock values', async t => {
     assert.equal(response.status, 400);
   }
 });
+
+test('POST /api/analyze rejects identical origin and destination stations regardless of case or whitespace', async t => {
+  const server = createApp().listen(0);
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  t.after(() => server.close());
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Expected TCP server address');
+  const root = `http://127.0.0.1:${address.port}`;
+
+  for (const [origin, destination] of [
+    ['Dadar', 'Dadar'],
+    ['dadar', 'DADAR'],
+    [' Dadar ', 'Dadar'],
+  ] as const) {
+    const response = await fetch(`${root}/api/analyze`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ origin, destination, departure_time: '08:45 AM' }),
+    });
+    assert.equal(response.status, 400, `${origin} -> ${destination}`);
+    const data = await response.json();
+    assert.equal(data.error, 'Origin and destination stations must be different.');
+  }
+});
