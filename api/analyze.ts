@@ -1,6 +1,6 @@
-﻿import type { IncomingMessage, ServerResponse } from "http";
-import { getCacheState, runIngestion } from "./ingest";
-import { formatIST } from "../src/utils/advisories";
+import type { IncomingMessage, ServerResponse } from "http";
+import { getCacheState, runIngestion } from "./ingest.js";
+import { formatIST } from "../src/utils/advisories.js";
 
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 30;

@@ -1,9 +1,9 @@
-﻿import type { IncomingMessage, ServerResponse } from "http";
+import type { IncomingMessage, ServerResponse } from "http";
 import {
   deduplicateAdvisories,
   formatIST,
   type NormalizedAdvisory,
-} from "../src/utils/advisories";
+} from "../src/utils/advisories.js";
 
 export interface AdvisoryCache {
   advisories: NormalizedAdvisory[];

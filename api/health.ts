@@ -1,6 +1,6 @@
-﻿import type { IncomingMessage, ServerResponse } from "http";
-import { getCacheState } from "./ingest";
-import { formatIST } from "../src/utils/advisories";
+import type { IncomingMessage, ServerResponse } from "http";
+import { getCacheState } from "./ingest.js";
+import { formatIST } from "../src/utils/advisories.js";
 
 export default function handler(_req: IncomingMessage, res: ServerResponse) {
   const state = getCacheState();
