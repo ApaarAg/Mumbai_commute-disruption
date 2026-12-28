@@ -17,6 +17,7 @@ import {
 import { CORRIDOR_STATIONS } from '../services/commuteAnalyzer';
 import { CommuteModeFilter, ScheduleRow } from '../types/commute';
 import { StationSelect } from './StationSelect';
+import { areSameStation, SAME_STATION_ERROR } from '../utils/stationSelect';
 
 interface TripPlannerPanelProps {
   origin: string;
@@ -54,6 +55,8 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
   onLockPlan,
 }) => {
   const [plannerStep, setPlannerStep] = useState<number>(1);
+  const [stationValidationError, setStationValidationError] = useState<string | null>(null);
+  const isSameStation = areSameStation(origin, destination);
   const [savedTrips, setSavedTrips] = useState<Array<{ label: string; origin: string; dest: string; time: string; mode: CommuteModeFilter }>>([
     { label: 'Sunday Mega-Block Test', origin: 'Bhandup', dest: 'CSMT', time: '12:30 PM', mode: 'All' },
     { label: 'Morning Rush Peak', origin: 'Bhandup', dest: 'CSMT', time: '08:45 AM', mode: 'Train' },
@@ -178,7 +181,10 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
                   id="trip-origin"
                   value={origin}
                   options={stationOptions}
-                  onChange={setOrigin}
+                  onChange={(station) => {
+                    setOrigin(station);
+                    if (!areSameStation(station, destination)) setStationValidationError(null);
+                  }}
                 />
                 <button type="button" onClick={detectNearestStation} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-bold text-sky-800"><MapPin className="h-3.5 w-3.5"/>Detect Nearest Station</button>
               </div>
@@ -201,7 +207,10 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
                   id="trip-destination"
                   value={destination}
                   options={stationOptions}
-                  onChange={setDestination}
+                  onChange={(station) => {
+                    setDestination(station);
+                    if (!areSameStation(origin, station)) setStationValidationError(null);
+                  }}
                 />
               </div>
             </div>
@@ -268,9 +277,26 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
               </div>
             </div>
 
+            {(stationValidationError || isSameStation) && (
+              <p
+                role="alert"
+                className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2"
+              >
+                {SAME_STATION_ERROR}
+              </p>
+            )}
+
             <button
-              onClick={() => setPlannerStep(2)}
-              className="w-full py-3 px-4 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-2"
+              onClick={() => {
+                if (areSameStation(origin, destination)) {
+                  setStationValidationError(SAME_STATION_ERROR);
+                  return;
+                }
+                setStationValidationError(null);
+                setPlannerStep(2);
+              }}
+              disabled={isSameStation}
+              className="w-full py-3 px-4 rounded-xl bg-[#2563EB] hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-2"
             >
               <span>Next: Choose Your Ride</span>
               <ArrowRight className="w-4 h-4" />
