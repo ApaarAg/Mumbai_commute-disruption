@@ -16,6 +16,14 @@ export interface ScrollableOptionLike {
   scrollIntoView?: (options?: ScrollIntoViewOptions) => void;
 }
 
+export const SAME_STATION_ERROR = 'Origin and destination stations must be different.';
+
+export function areSameStation(origin: string, destination: string): boolean {
+  const normalizedOrigin = origin.trim().toLowerCase();
+  const normalizedDestination = destination.trim().toLowerCase();
+  return Boolean(normalizedOrigin && normalizedDestination && normalizedOrigin === normalizedDestination);
+}
+
 export function filterStationOptions(options: readonly string[], query: string): string[] {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return [...options];
