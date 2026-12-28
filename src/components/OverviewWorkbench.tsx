@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   ShieldAlert, 
   AlertTriangle, 
@@ -39,6 +39,7 @@ interface OverviewWorkbenchProps {
   analysisResult: AnalysisResult | null;
   isLoading: boolean;
   onAnalyze: () => void;
+  resultsFocusTrigger?: number;
   onJumpView: (viewId: number) => void;
   selectedTrip: ScheduleRow | null;
   onSelectTrip: (trip: ScheduleRow) => void;
@@ -63,6 +64,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   analysisResult,
   isLoading,
   onAnalyze,
+  resultsFocusTrigger = 0,
   onJumpView,
   selectedTrip,
   onSelectTrip,
@@ -75,6 +77,16 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   const [presets, setPresets] = useState<CommutePreset[]>(() => loadAllPresets());
   const [isSavingPreset, setIsSavingPreset] = useState(false);
   const [newPresetName, setNewPresetName] = useState('');
+  const resultsCardRef = useRef<HTMLDivElement | null>(null);
+  const resultsHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const lastHandledTriggerRef = useRef(resultsFocusTrigger);
+
+  useEffect(() => {
+    if (!resultsFocusTrigger || resultsFocusTrigger === lastHandledTriggerRef.current || !analysisResult) return;
+    lastHandledTriggerRef.current = resultsFocusTrigger;
+    resultsCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    resultsHeadingRef.current?.focus({ preventScroll: true });
+  }, [resultsFocusTrigger, analysisResult]);
 
   const handleApplyPreset = (preset: CommutePreset) => {
     setOrigin(preset.origin);
@@ -255,7 +267,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
         </div>
 
         <div className="bg-white backdrop-blur-md rounded-3xl p-5 border border-[#E2E8F0] shadow-xl relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-indigo-500 to-purple-600" />
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-linear-to-r from-indigo-500 to-purple-600" />
 
           <div className="flex items-center space-x-2.5 mb-3">
             <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
@@ -293,7 +305,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
           <button
             onClick={onAnalyze}
             disabled={isLoading}
-            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:opacity-95 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-1.5"
+            className="w-full py-2.5 px-4 rounded-xl bg-linear-to-r from-[#2563EB] to-[#7C3AED] hover:opacity-95 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-1.5"
           >
             {isLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ShieldAlert className="w-3.5 h-3.5" />}
             <span>{isLoading ? 'Analyzing...' : 'Run Full Diff Analysis'}</span>
@@ -308,7 +320,9 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
 
         {/* Quick Verdict Summary Card */}
         {analysisResult && (
-          <div className={`bg-white backdrop-blur-md rounded-3xl p-5 border shadow-xl relative overflow-hidden ${
+          <div
+            ref={resultsCardRef}
+            className={`scroll-mt-52 sm:scroll-mt-40 lg:scroll-mt-36 bg-white backdrop-blur-md rounded-3xl p-5 border shadow-xl relative overflow-hidden ${
             analysisResult.verdict === 'REROUTE NEEDED' ? 'border-rose-200' :
             analysisResult.verdict === 'MINOR DELAY' ? 'border-amber-200' : 'border-emerald-200'
           }`}>
@@ -328,7 +342,10 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
                 </div>
                 <div>
                   <span className="text-[10px] font-semibold text-slate-400 uppercase">Verdict</span>
-                  <h3 className={`text-sm font-black ${
+                  <h3
+                    ref={resultsHeadingRef}
+                    tabIndex={-1}
+                    className={`rounded focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] text-sm font-black ${
                     analysisResult.verdict === 'REROUTE NEEDED' ? 'text-rose-700' :
                     analysisResult.verdict === 'MINOR DELAY' ? 'text-amber-700' : 'text-emerald-700'
                   }`}>
