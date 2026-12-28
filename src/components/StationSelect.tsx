@@ -1,115 +1,243 @@
-import React, { useEffect, useRef, useState } from 'react';
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
-interface StationSelectProps {
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
+import {
+  filterStationOptions,
+  nextStationHighlightIndex,
+  scrollActiveOptionIntoView,
+} from '../utils/stationSelect';
+import { useOutsideClick } from '../hooks/useOutsideClick';
+
+export interface StationSelectProps {
   id: string;
-  label: string;
   value: string;
-  options: string[];
-  onChange: (value: string) => void;
+  options: readonly string[];
+  onChange: (station: string) => void;
+  label?: string;
+  placeholder?: string;
+  defaultOpen?: boolean;
 }
 
 export const StationSelect: React.FC<StationSelectProps> = ({
   id,
-  label,
   value,
   options,
   onChange,
+  label,
+  placeholder = 'Select or search station...',
+  defaultOpen = false,
 }) => {
-  const containerRef =  useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const [query, setQuery] = useState(value);
+  const [isOpen, setIsOpen] = useState<boolean>(defaultOpen);
+  const [isFiltering, setIsFiltering] = useState<boolean>(false);
+  const [query, setQuery] = useState<string>('');
+  const [highlightedIndex, setHighlightedIndex] = useState<number>(() =>
+    Math.max(0, options.indexOf(value))
+  );
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const optionRefs = useRef<Array<HTMLLIElement | null>>([]);
+  const shouldScrollRef = useRef<boolean>(false);
+
+  const visibleOptions = isFiltering ? filterStationOptions(options, query) : [...options];
+  const displayValue = isOpen && isFiltering ? query : value;
+  const listboxId = `${id}-listbox`;
+
+  const closeDropdown = () => {
+    setIsOpen(false);
+    setIsFiltering(false);
+    setQuery('');
+  };
+
+  const openDropdown = () => {
+    const selectedIdx = options.indexOf(value);
+    shouldScrollRef.current = true;
+    setIsFiltering(false);
+    setQuery('');
+    setHighlightedIndex(selectedIdx >= 0 ? selectedIdx : 0);
+    setIsOpen(true);
+  };
+
+  const commitSelection = (station: string) => {
+    onChange(station);
+    closeDropdown();
+  };
 
   useEffect(() => {
-    setQuery(value);
+    setIsFiltering(false);
+    setQuery('');
   }, [value]);
+
+  useOutsideClick(containerRef, closeDropdown, isOpen);
 
   useEffect(() => {
     if (!isOpen) return;
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !containerRef.current?.contains(event.target)) {
-        setIsOpen(false);
-        setQuery(value);
-      }
+    const handleDocumentKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeDropdown();
+      inputRef.current?.focus();
     };
+    document.addEventListener('keydown', handleDocumentKeyDown, true);
+    return () => document.removeEventListener('keydown', handleDocumentKeyDown, true);
+  }, [isOpen]);
 
-    document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
-  }, [isOpen, value]);
+  useEffect(() => {
+    if (!isOpen || !shouldScrollRef.current || highlightedIndex < 0) return;
+    shouldScrollRef.current = false;
+    scrollActiveOptionIntoView(listRef.current, optionRefs.current[highlightedIndex] ?? null);
+  }, [isOpen, highlightedIndex, visibleOptions.length]);
 
-  const normalizedQuery = query.trim().toLowerCase();
-  const filteredOptions = normalizedQuery === value.trim().toLowerCase()
-    ? options
-    : options.filter(option => option.toLowerCase().includes(normalizedQuery));
+  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const nextQuery = event.target.value;
+    shouldScrollRef.current = true;
+    setQuery(nextQuery);
+    setIsFiltering(true);
+    setHighlightedIndex(0);
+    if (!isOpen) setIsOpen(true);
+  };
 
-  const closeOnFocusLeave = (event: React.FocusEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-      setIsOpen(false);
-      setQuery(value);
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!isOpen) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        openDropdown();
+      }
+      return;
     }
+
+    const nextIdx = nextStationHighlightIndex(highlightedIndex, event.key, visibleOptions.length);
+    if (nextIdx !== null) {
+      event.preventDefault();
+      shouldScrollRef.current = true;
+      setHighlightedIndex(nextIdx);
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      const candidate = visibleOptions[highlightedIndex];
+      if (candidate) commitSelection(candidate);
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeDropdown();
+      inputRef.current?.focus();
+      return;
+    }
+
+    if (event.key === 'Tab') closeDropdown();
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Escape' || !isOpen) return;
-    event.preventDefault();
-    setIsOpen(false);
-    setQuery(value);
-    inputRef.current?.focus();
-  };
-
-  const chooseStation = (station: string) => {
-    onChange(station);
-    setQuery(station);
-    setIsOpen(false);
-  };
+  const activeOptionId =
+    isOpen && highlightedIndex >= 0 && highlightedIndex < visibleOptions.length
+      ? `${id}-option-${highlightedIndex}`
+      : undefined;
 
   return (
-    <div ref={containerRef} className="relative" onBlur={closeOnFocusLeave} onKeyDown={handleKeyDown}>
-      <label htmlFor={id} className="block text-xs font-semibold text-slate-600 mb-1">{label}</label>
-      <input
-        ref={inputRef}
-        id={id}
-        type="text"
-        role="combobox"
-        value={isOpen ? query : value}
-        autoComplete="off"
-        aria-autocomplete="list"
-        aria-expanded={isOpen}
-        aria-controls={`${id}-options`}
-        aria-label={label}
-        onFocus={() => {
-          setQuery(value);
-          setIsOpen(true);
-        }}
-        onChange={event => {
-          setQuery(event.target.value);
-          setIsOpen(true);
-        }}
-        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:outline-none"
-      />
-      {isOpen && (
-        <div
-          id={`${id}-options`}
-          role="listbox"
-          className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
+    <div ref={containerRef} className="relative">
+      {label && <label htmlFor={id} className="block text-xs font-semibold text-slate-400 mb-1">{label}</label>}
+      <div className="relative flex items-center">
+        <input
+          ref={inputRef}
+          id={id}
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={isOpen}
+          aria-controls={listboxId}
+          aria-activedescendant={activeOptionId}
+          aria-label={label}
+          autoComplete="off"
+          value={displayValue}
+          placeholder={placeholder}
+          onFocus={() => {
+            if (!isOpen) openDropdown();
+          }}
+          onBlur={(event) => {
+            if (!containerRef.current?.contains(event.relatedTarget as Node | null)) {
+              closeDropdown();
+            }
+          }}
+          onClick={() => {
+            if (!isOpen) openDropdown();
+          }}
+          onChange={handleInputChange}
+          onKeyDown={handleKeyDown}
+          className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-400"
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Toggle station list"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            if (isOpen) {
+              closeDropdown();
+            } else {
+              openDropdown();
+              inputRef.current?.focus();
+            }
+          }}
+          className="absolute right-2.5 p-1 text-slate-500 hover:text-slate-800 transition-transform"
         >
-          {filteredOptions.length > 0 ? filteredOptions.map(station => (
-            <button
-              key={station}
-              type="button"
-              role="option"
-              aria-selected={station === value}
-              onMouseDown={event => event.preventDefault()}
-              onClick={() => chooseStation(station)}
-              className="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-800 hover:bg-sky-50 focus:bg-sky-50 focus:outline-none"
-            >
-              {station}
-            </button>
-          )) : (
-            <p className="px-3.5 py-2 text-xs text-slate-500" role="status">No stations found.</p>
+          <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+
+      {isOpen && (
+        <ul
+          ref={listRef}
+          id={listboxId}
+          role="listbox"
+          aria-label="Stations"
+          className="station-dropdown-list absolute left-0 right-0 z-30 mt-1.5 max-h-[min(240px,40vh)] overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
+        >
+          {visibleOptions.length === 0 ? (
+            <li role="status" className="px-3.5 py-2.5 text-xs text-slate-500">
+              No matching stations found
+            </li>
+          ) : (
+            visibleOptions.map((station, index) => {
+              const isHighlighted = index === highlightedIndex;
+              const isSelected = station === value;
+              return (
+                <li
+                  key={station}
+                  id={`${id}-option-${index}`}
+                  ref={(el) => {
+                    optionRefs.current[index] = el;
+                  }}
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setHighlightedIndex(index)}
+                  onClick={() => commitSelection(station)}
+                  className={`flex items-center justify-between px-3.5 py-2 text-xs cursor-pointer transition-colors ${
+                    isHighlighted
+                      ? 'bg-blue-50 text-blue-900 font-semibold'
+                      : isSelected
+                      ? 'bg-slate-50 text-slate-900 font-semibold'
+                      : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="truncate">{station}</span>
+                  {isSelected && <Check className="w-3.5 h-3.5 text-[#2563EB] shrink-0 ml-2" />}
+                </li>
+              );
+            })
           )}
-        </div>
+        </ul>
       )}
     </div>
   );
