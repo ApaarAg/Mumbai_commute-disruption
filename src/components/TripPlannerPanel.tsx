@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   ArrowRightLeft, 
   Clock, 
@@ -11,13 +11,17 @@ import {
   CheckCircle2, 
   BookmarkCheck,
   ArrowRight,
-  AlertTriangle
+  AlertTriangle,
+  Copy,
+  Check
 } from 'lucide-react';
 import { CORRIDOR_STATIONS } from '../services/commuteAnalyzer';
 import { CommuteModeFilter, ScheduleRow } from '../types/commute';
 import { StationSelect } from './StationSelect';
 import { areSameStation, SAME_STATION_ERROR } from '../utils/stationSelect';
 import { CROWD_DISCLAIMER, estimateCrowdComfort, type CrowdLevel } from '../utils/crowdComfort';
+import { COPY_ERROR_MESSAGE, copyTextToClipboard } from '../utils/clipboard';
+import { formatCommuteBrief } from '../utils/commuteBrief';
 
 const CROWD_BADGE_CLASSES: Record<CrowdLevel, string> = {
   Low: 'bg-emerald-950/60 text-emerald-300 border-emerald-800',
@@ -62,6 +66,46 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
 }) => {
   const [plannerStep, setPlannerStep] = useState<number>(1);
   const [stationValidationError, setStationValidationError] = useState<string | null>(null);
+  const [copiedTripId, setCopiedTripId] = useState<string | null>(null);
+  const [copyErrorTripId, setCopyErrorTripId] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleCopySummary = async (event: React.MouseEvent<HTMLButtonElement>, sch: ScheduleRow) => {
+    event.stopPropagation();
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+    setCopyErrorTripId(null);
+
+    const result = await copyTextToClipboard(formatCommuteBrief(sch, origin, destination));
+    if (!isMountedRef.current) return;
+
+    if (result.ok) {
+      setCopyErrorTripId(null);
+      setCopiedTripId(sch.id);
+      copyTimerRef.current = window.setTimeout(() => {
+        if (!isMountedRef.current) return;
+        setCopiedTripId(null);
+        copyTimerRef.current = null;
+      }, 2000);
+    } else {
+      setCopiedTripId(null);
+      setCopyErrorTripId(sch.id);
+    }
+  };
   const isSameStation = areSameStation(origin, destination);
 
   const timeToSliderVal = (tStr: string): number => {
@@ -334,6 +378,8 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
               {candidateSchedules.slice(0, 3).map((sch) => {
                 const isSelected = selectedTrip?.id === sch.id;
                 const crowd = estimateCrowdComfort(sch, origin, destination);
+                const isCopied = copiedTripId === sch.id;
+                const hasCopyError = copyErrorTripId === sch.id;
                 return (
                   <div
                     key={sch.id}
@@ -377,15 +423,37 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); onSelectTrip(sch); setTravelTime(sch.adjustedDeparture); }}
-                      className={`w-full py-2 rounded-xl text-xs font-bold transition-all ${
-                        isSelected ? 'bg-indigo-600 text-white shadow-md' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                      }`}
-                    >
-                      {isSelected ? 'Selected' : 'Select Route'}
-                    </button>
+                    <div className="space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onSelectTrip(sch); setTravelTime(sch.adjustedDeparture); }}
+                        className={`w-full py-2 rounded-xl text-xs font-bold transition-all ${
+                          isSelected ? 'bg-indigo-600 text-white shadow-md' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                        }`}
+                      >
+                        {isSelected ? 'Selected' : 'Select Route'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(event) => void handleCopySummary(event, sch)}
+                        aria-label={isCopied ? `Summary copied for ${sch.lineOrRoute}` : `Copy summary for ${sch.lineOrRoute}`}
+                        className={`w-full py-1.5 rounded-xl border text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5 ${
+                          isCopied
+                            ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                            : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {isCopied ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
+                        <span>{isCopied ? 'Copied!' : 'Copy Summary'}</span>
+                      </button>
+
+                      {hasCopyError && (
+                        <p role="alert" className="text-[10px] font-semibold text-rose-300 text-center">
+                          {COPY_ERROR_MESSAGE}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 );
               })}
