@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import {
   filterStationOptions,
   nextStationHighlightIndex,
@@ -43,6 +43,7 @@ export const StationSelect: React.FC<StationSelectProps> = ({
 
   const visibleOptions = isFiltering ? filterStationOptions(options, query) : [...options];
   const displayValue = isOpen && isFiltering ? query : value;
+  const hasInputText = displayValue.length > 0;
   const listboxId = `${id}-listbox`;
 
   const closeDropdown = () => {
@@ -63,6 +64,15 @@ export const StationSelect: React.FC<StationSelectProps> = ({
   const commitSelection = (station: string) => {
     onChange(station);
     closeDropdown();
+  };
+
+  const handleClear = () => {
+    shouldScrollRef.current = true;
+    setQuery('');
+    setIsFiltering(true);
+    setHighlightedIndex(0);
+    setIsOpen(true);
+    inputRef.current?.focus();
   };
 
   useEffect(() => {
@@ -163,8 +173,22 @@ export const StationSelect: React.FC<StationSelectProps> = ({
           }}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-400"
+          className={`w-full bg-slate-50 border border-slate-200 rounded-xl pl-3.5 ${
+            hasInputText ? 'pr-16' : 'pr-9'
+          } py-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-400`}
         />
+        {hasInputText && (
+          <button
+            type="button"
+            aria-label="Clear station search"
+            title="Clear search"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={handleClear}
+            className="absolute right-8 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           tabIndex={-1}
@@ -193,7 +217,7 @@ export const StationSelect: React.FC<StationSelectProps> = ({
           className="station-dropdown-list absolute left-0 right-0 z-30 mt-1.5 max-h-[min(240px,40vh)] overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
         >
           {visibleOptions.length === 0 ? (
-            <li role="status" className="px-3.5 py-2.5 text-xs text-slate-500">
+            <li role="status" aria-live="polite" className="px-3.5 py-2.5 text-xs text-slate-500">
               No matching stations found
             </li>
           ) : (
