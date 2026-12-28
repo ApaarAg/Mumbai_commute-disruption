@@ -1,12 +1,7 @@
- aditya1/midnight-rollover-ist-ics
-import type { AnalysisResult, ScheduleRow, CommuteModeFilter, SeverityType, CorridorType, StationAccessAdvisory, BestBusRoute, FeederAssessment } from '../types/commute';
-
-
-import type { AnalysisResult, ScheduleRow, CommuteModeFilter, SeverityType, CorridorType, StationAccessAdvisory, BestBusRoute, FeederAssessment, TrackType, DirectionType } from '../types/commute';
+import type { AnalysisResult, ScheduleRow, CommuteModeFilter, SeverityType, CorridorType, StationAccessAdvisory, BestBusRoute, FeederAssessment, TrackType, DirectionType, WeatherMode } from '../types/commute';
 import { formatCount } from '../utils/formatCount';
-import { assessWaterloggingRisk, monsoonDelayMins, type WaterloggingAssessment } from './waterloggingRisk';
+import { assessWaterloggingRisk, monsoonDelayMins, normalizeWeatherMode, type WaterloggingAssessment } from './waterloggingRisk';
 import type { WaterloggingHotspot } from '../data/waterloggingHotspots';
- main
 import { BEST_BUS_ROUTES, CORRIDOR_STATIONS, SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK } from '../data/mumbaiTransitData';
 
 export { CORRIDOR_STATIONS, SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK };
@@ -210,13 +205,13 @@ export function assessBestFeeders(origin: string, destination: string, routes: B
 }
 
 /** Layers the static hotspot estimate on top of the advisory-based result. */
-function applyMonsoonRisk(result: AnalysisResult, request: AnalyzeInput, dep: number, impacted: boolean, risk: WaterloggingAssessment): AnalysisResult {
+function applyMonsoonRisk(result: AnalysisResult, request: AnalyzeInput, dep: number, impacted: boolean, risk: WaterloggingAssessment, weatherMode: WeatherMode): AnalysisResult {
   if (!risk.hotspots.length) {
-    return { ...result, monsoon: { ...risk, addedDelayMins: 0 }, explanation: `${result.explanation} Rain Mode: no mapped waterlogging hotspot applies to this trip.` };
+    return { ...result, monsoon: { ...risk, addedDelayMins: 0, weatherMode }, explanation: `${result.explanation} Rain Mode: no mapped waterlogging hotspot applies to this trip.` };
   }
   const advisoryDelay = impacted ? ADVISORY_DELAY_MINS : 0;
-  const hotspotDelay = monsoonDelayMins(0, risk.multiplier);
-  const selectedDelay = monsoonDelayMins(advisoryDelay, risk.multiplier);
+  const hotspotDelay = monsoonDelayMins(0, risk.multiplier, weatherMode);
+  const selectedDelay = monsoonDelayMins(advisoryDelay, risk.multiplier, weatherMode);
   // Leave early enough to absorb the hotspot delay, on top of the usual 20-minute shift.
   const earlierBy = 20 + Math.ceil(hotspotDelay / 5) * 5;
 
@@ -238,13 +233,26 @@ function applyMonsoonRisk(result: AnalysisResult, request: AnalyzeInput, dep: nu
   // Only rail legs that pass a track hotspot run slower; road-access flooding does not change train running time.
   const railExtra = risk.affectsRail ? selectedDelay - advisoryDelay : 0;
   const names = risk.hotspots.map(h => h.name).join(', ');
-  const note = `Estimated waterlogging risk near ${names} (${risk.multiplier}x). Static hotspot data, not a live flood report.`;
+  const modeLabel = weatherMode === 'light_rain' ? 'Light Rain' : 'Heavy Rain / Waterlogging';
+  const note = `Estimated waterlogging risk (${modeLabel}) near ${names} (${risk.multiplier}x). Static hotspot data, not a live flood report.`;
   const departure = timeShifts[0].departureTime;
   const ping = `Commute ${request.origin} to ${request.destination}: ${note} Suggested departure ${departure}.`;
 
+  const reroutes = result.reroutes
+    .map(option => option.type === 'Train' && railExtra > 0
+      ? {
+          ...option,
+          travelTimeMins: option.travelTimeMins + railExtra,
+          delayMins: option.delayMins + railExtra,
+          disruptionExposure: 'Medium' as const,
+          tradeOff: `${option.tradeOff} (+${railExtra}m monsoon delay)`,
+        }
+      : option)
+    .sort((a, b) => a.travelTimeMins - b.travelTimeMins);
+
   return {
     ...result,
-    monsoon: { ...risk, addedDelayMins: selectedDelay - advisoryDelay },
+    monsoon: { ...risk, addedDelayMins: selectedDelay - advisoryDelay, weatherMode },
     verdict: impacted ? result.verdict : 'MINOR DELAY',
     estimatedDelay: `+${selectedDelay}m`,
     explanation: `${result.explanation} ${note}`,
@@ -253,9 +261,7 @@ function applyMonsoonRisk(result: AnalysisResult, request: AnalyzeInput, dep: nu
     schedules: result.schedules.map(row => row.mode === 'Train' && railExtra > 0 && row.status !== 'Cancelled'
       ? { ...row, status: 'Delayed', adjustedDurationMins: row.adjustedDurationMins + railExtra, statusNote: 'Estimated monsoon waterlogging delay' }
       : row),
-    reroutes: result.reroutes.map(option => option.type === 'Train' && railExtra > 0
-      ? { ...option, delayMins: option.delayMins + railExtra, disruptionExposure: 'Medium' }
-      : option),
+    reroutes,
     statusPingMessage: { casual: ping, formal: ping },
   };
 }
@@ -282,7 +288,7 @@ export function inferTripDirection(origin: string, destination: string, corridor
   return destIdx < origIdx ? 'UP' : 'DOWN';
 }
 
-export interface AnalyzeInput { origin: string; destination: string; departure_time: string; buffer_minutes?: number; mode?: CommuteModeFilter; trackPreference?: TrackType; advisories_text?: string; tone?: 'casual' | 'formal'; rain_mode?: boolean; hotspots?: WaterloggingHotspot[]; }
+export interface AnalyzeInput { origin: string; destination: string; departure_time: string; buffer_minutes?: number; mode?: CommuteModeFilter; trackPreference?: TrackType; advisories_text?: string; tone?: 'casual' | 'formal'; rain_mode?: boolean; weather_mode?: WeatherMode; hotspots?: WaterloggingHotspot[]; }
 export function analyzeCommuteLocal(request: AnalyzeInput): AnalysisResult {
   if (request.origin.trim().toLowerCase() === request.destination.trim().toLowerCase()) {
     throw new Error('origin and destination must be different');
@@ -334,8 +340,9 @@ export function analyzeCommuteLocal(request: AnalyzeInput): AnalysisResult {
     else matchedAlerts.push({ ...item, isRelevant: true, matchReason: `${corridor} corridor and travel window match ${request.origin} → ${request.destination}` });
   }
   const impacted = matchedAlerts.length > 0;
-  const risk = request.rain_mode
-    ? assessWaterloggingRisk(request.origin, request.destination, mode, request.hotspots)
+  const weatherMode = normalizeWeatherMode(request.weather_mode, request.rain_mode);
+  const risk = weatherMode !== 'normal'
+    ? assessWaterloggingRisk(request.origin, request.destination, mode, request.hotspots, weatherMode)
     : null;
   const timeShifts = [-20, 0, 20, 45].map((offset, i) => ({ label: ['Leave 20 mins earlier', 'Leave at selected time', 'Leave 20 mins later', 'Leave 45 mins later'][i], offsetMinutes: offset, departureTime: formatClock(dep + offset), arrivalTime: formatClock(dep + offset + 50 + (impacted && i === 1 ? ADVISORY_DELAY_MINS : 0)), delayMins: impacted && i === 1 ? ADVISORY_DELAY_MINS : 0, status: impacted && i === 1 ? 'Hits Block' as const : 'Avoids Block' as const, isBestWindow: false }));
   const best = timeShifts.find(o => o.status === 'Avoids Block') ?? timeShifts[0]; best.isBestWindow = true;
@@ -371,21 +378,13 @@ export function analyzeCommuteLocal(request: AnalyzeInput): AnalysisResult {
   const fastBlocked = matchedAlerts.some(a => a.trackType === 'FAST');
   const verdict = impacted ? 'REROUTE NEEDED' as const : 'NO IMPACT' as const;
   const ping = impacted ? `Commute ${request.origin} to ${request.destination}: disruption detected. Consider a reroute.` : `Commute ${request.origin} to ${request.destination}: no matching disruption found.`;
- fix/80-pluralize-counts
   const result: AnalysisResult = { verdict, stationAccessAdvisories, estimatedDelay: impacted ? `+${ADVISORY_DELAY_MINS}m` : '0 mins', matchedCount: matchedAlerts.length, filteredCount: filteredAlerts.length, explanation: impacted ? `${formatCount(matchedAlerts.length, 'advisory matches', 'advisories match')} the route and departure window.` : 'No advisory matches this route and departure window.', alternativeAction: impacted ? (fastBlocked ? 'Fast track blocked — divert to Slow line or BEST alternative.' : 'Consider Fast Local or a BEST alternative.') : 'Proceed as planned.', matchedAlerts, filteredAlerts, schedules, mapAlerts: matchedAlerts.map(a => ({ from: a.affectedSegment.from, to: a.affectedSegment.to, corridor: a.corridor, severity: a.severity })), timeShifts, reroutes: rerouteOptions, feederRoutes, statusPingMessage: { casual: ping, formal: ping }, engineMode: 'Backend API' };
-
- aditya1/midnight-rollover-ist-ics
-  return { verdict, stationAccessAdvisories, estimatedDelay: impacted ? '+25m' : '0 mins', matchedCount: matchedAlerts.length, filteredCount: filteredAlerts.length, explanation: impacted ? `${matchedAlerts.length} advisory matches the route and departure window.` : 'No advisory matches this route and departure window.', alternativeAction: impacted ? 'Consider Fast Local or a BEST alternative.' : 'Proceed as planned.', matchedAlerts, filteredAlerts, schedules, mapAlerts: matchedAlerts.map(a => ({ from: a.affectedSegment.from, to: a.affectedSegment.to, corridor: a.corridor, severity: a.severity })), timeShifts, reroutes: rerouteOptions, feederRoutes, statusPingMessage: { casual: ping, formal: ping }, engineMode: 'Backend API' };
-
-
-  const result: AnalysisResult = { verdict, stationAccessAdvisories, estimatedDelay: impacted ? `+${ADVISORY_DELAY_MINS}m` : '0 mins', matchedCount: matchedAlerts.length, filteredCount: filteredAlerts.length, explanation: impacted ? `${matchedAlerts.length} advisory matches the route and departure window.` : 'No advisory matches this route and departure window.', alternativeAction: impacted ? (fastBlocked ? 'Fast track blocked — divert to Slow line or BEST alternative.' : 'Consider Fast Local or a BEST alternative.') : 'Proceed as planned.', matchedAlerts, filteredAlerts, schedules, mapAlerts: matchedAlerts.map(a => ({ from: a.affectedSegment.from, to: a.affectedSegment.to, corridor: a.corridor, severity: a.severity })), timeShifts, reroutes: rerouteOptions, feederRoutes, statusPingMessage: { casual: ping, formal: ping }, engineMode: 'Backend API' };
- main
-  return risk ? applyMonsoonRisk(result, request, dep, impacted, risk) : result;
- main
+  return risk ? applyMonsoonRisk(result, request, dep, impacted, risk, weatherMode) : result;
 }
 
-export async function analyzeCommuteClient(input: { origin: string; destination: string; travelTime: string; bufferMinutes: number; modeFilter: CommuteModeFilter; advisoriesText: string; tone: 'casual' | 'formal'; useBackend: boolean; backendBaseUrl: string; signal?: AbortSignal; rainMode?: boolean }): Promise<AnalysisResult> {
-  const payload = { origin: input.origin, destination: input.destination, departure_time: input.travelTime, buffer_minutes: input.bufferMinutes, mode: input.modeFilter, advisories_text: input.advisoriesText, tone: input.tone, rain_mode: input.rainMode === true };
+export async function analyzeCommuteClient(input: { origin: string; destination: string; travelTime: string; bufferMinutes: number; modeFilter: CommuteModeFilter; advisoriesText: string; tone: 'casual' | 'formal'; useBackend: boolean; backendBaseUrl: string; signal?: AbortSignal; rainMode?: boolean; weatherMode?: WeatherMode }): Promise<AnalysisResult> {
+  const weatherMode = normalizeWeatherMode(input.weatherMode, input.rainMode);
+  const payload = { origin: input.origin, destination: input.destination, departure_time: input.travelTime, buffer_minutes: input.bufferMinutes, mode: input.modeFilter, advisories_text: input.advisoriesText, tone: input.tone, rain_mode: weatherMode !== 'normal', weather_mode: weatherMode };
   if (input.useBackend) try {
     const response = await fetch(`${input.backendBaseUrl.replace(/\/+$/, '')}/api/analyze`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: input.signal });
     if (!response.ok) throw new Error(`API returned ${response.status}`);

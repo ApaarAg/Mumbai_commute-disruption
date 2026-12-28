@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SEVERITY_LEVELS, usableHotspots, waterloggingHotspots, type WaterloggingHotspot } from '../src/data/waterloggingHotspots';
-import { assessWaterloggingRisk, combinedMultiplier, MAX_MULTIPLIER } from '../src/services/waterloggingRisk';
+import { assessWaterloggingRisk, combinedMultiplier, getWaterloggingHubInfo, MAX_MULTIPLIER } from '../src/services/waterloggingRisk';
 import { analyzeCommuteClient, analyzeCommuteLocal } from '../src/services/commuteAnalyzer';
 import { WaterloggingLayer } from '../src/components/WaterloggingLayer';
 
@@ -89,4 +89,36 @@ test('falls back locally when a backend ignores Rain Mode', async t => {
 test('the map layer renders one marker per hotspot', () => {
   const markup = renderToStaticMarkup(React.createElement('svg', null, React.createElement(WaterloggingLayer, { selectedId: null, onSelect: () => {} })));
   assert.equal(markup.match(/data-hotspot=/g)?.length, waterloggingHotspots.length);
+  assert.match(markup, /\+\d+m buffer/);
+});
+
+test('normal vs light rain vs heavy rain delay calculations and dynamic route rankings', () => {
+  const dry = analyzeCommuteLocal({ ...base, weather_mode: 'normal' });
+  const light = analyzeCommuteLocal({ ...base, weather_mode: 'light_rain' });
+  const heavy = analyzeCommuteLocal({ ...base, weather_mode: 'heavy_rain' });
+
+  // Normal mode preserves dry-weather defaults
+  assert.deepEqual(dry, analyzeCommuteLocal(base));
+  assert.equal(dry.reroutes[0].type, 'Train');
+
+  // Light Rain < Heavy Rain delay and multiplier
+  assert.ok(light.monsoon!.multiplier > 1 && light.monsoon!.multiplier < heavy.monsoon!.multiplier);
+  assert.ok(light.monsoon!.addedDelayMins > 0 && light.monsoon!.addedDelayMins < heavy.monsoon!.addedDelayMins);
+
+  // Heavy Rain updates Train ETA and dynamically ranks BEST ahead of Train
+  const heavyTrain = heavy.reroutes.find(r => r.type === 'Train')!;
+  const dryTrain = dry.reroutes.find(r => r.type === 'Train')!;
+  assert.ok(heavyTrain.travelTimeMins > dryTrain.travelTimeMins);
+  assert.equal(heavy.reroutes[0].type, 'BEST');
+});
+
+test('waterlogging-prone hubs provide clear buffer time tooltips', () => {
+  for (const station of ['Sion', 'Dadar', 'Kurla', 'Hindmata', 'Andheri']) {
+    const lightHub = getWaterloggingHubInfo(station, 'light_rain');
+    const heavyHub = getWaterloggingHubInfo(station, 'heavy_rain');
+    assert.ok(lightHub && heavyHub, station);
+    assert.ok(heavyHub.activeBufferMins > lightHub.activeBufferMins, station);
+    assert.match(heavyHub.tooltip, /\+\d+m added buffer time/);
+  }
+  assert.equal(getWaterloggingHubInfo('Bhandup', 'heavy_rain'), null);
 });

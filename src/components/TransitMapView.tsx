@@ -5,10 +5,11 @@
 
 import React, { useState } from 'react';
 import { SCHEMATIC_NODES, CORRIDOR_LINES, CORRIDOR_STATIONS, BEST_BUS_ROUTES } from '../data/mumbaiTransitData';
-import { MapSegmentAlert, TimeShiftOption } from '../types/commute';
+import { MapSegmentAlert, TimeShiftOption, WeatherMode } from '../types/commute';
 import { RouteStatusBadge, ServiceTypeBadge } from './BestRouteBadges';
 import { WaterloggingDetails, WaterloggingLayer, WaterloggingLegend } from './WaterloggingLayer';
 import { usableHotspots } from '../data/waterloggingHotspots';
+import { getWaterloggingHubInfo } from '../services/waterloggingRisk';
 import { COPY_ERROR_MESSAGE, copyTextToClipboard } from '../utils/clipboard';
 
 interface TransitMapViewProps {
@@ -18,6 +19,7 @@ interface TransitMapViewProps {
   setDestination: (s: string) => void;
   mapAlerts: MapSegmentAlert[];
   timeShifts: TimeShiftOption[];
+  weatherMode?: WeatherMode;
 }
 
 export const TransitMapView: React.FC<TransitMapViewProps> = ({
@@ -25,6 +27,7 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
   destination,
   mapAlerts,
   timeShifts,
+  weatherMode = 'normal',
 }) => {
   const [mapModeFilter, setMapModeFilter] = useState<'All' | 'Railway' | 'BEST'>('All');
   const [sliderTime, setSliderTime] = useState(750); // 12:30 PM in minutes
@@ -275,9 +278,11 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
             {SCHEMATIC_NODES.map((node) => {
               const isOrig = node.name.toLowerCase() === origin.toLowerCase();
               const isDest = node.name.toLowerCase() === destination.toLowerCase();
+              const hubInfo = showWaterlogging ? getWaterloggingHubInfo(node.name, weatherMode) : null;
 
               return (
                 <g key={node.id}>
+                  {hubInfo && <title>{hubInfo.tooltip}</title>}
                   <circle
                     cx={node.x}
                     cy={node.y}
@@ -286,6 +291,12 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
                     stroke="#ffffff"
                     strokeWidth="2"
                   />
+                  {hubInfo && (
+                    <g transform={`translate(${node.x + 10}, ${node.y - 4})`}>
+                      <circle cx="0" cy="0" r="6" fill="#d97706" stroke="#ffffff" strokeWidth="1.5" />
+                      <text x="0" y="3" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">!</text>
+                    </g>
+                  )}
                   <text
                     x={node.x}
                     y={node.y - 10}
@@ -300,12 +311,12 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
                 </g>
               );
             })}
-            {showWaterlogging && <WaterloggingLayer selectedId={selectedHotspotId} onSelect={setSelectedHotspotId} />}
+            {showWaterlogging && <WaterloggingLayer selectedId={selectedHotspotId} onSelect={setSelectedHotspotId} weatherMode={weatherMode} />}
           </svg>
         </div>
         </div>
 
-        {selectedHotspot && <WaterloggingDetails hotspot={selectedHotspot} onClose={() => setSelectedHotspotId(null)} />}
+        {selectedHotspot && <WaterloggingDetails hotspot={selectedHotspot} onClose={() => setSelectedHotspotId(null)} weatherMode={weatherMode} />}
 
         {/* Bottom Floating Cards on Map (Time-Shift Comparison Matrix & One-Tap Status Ping) */}
         <div className="z-20 grid grid-cols-1 lg:grid-cols-2 gap-4 pointer-events-auto">

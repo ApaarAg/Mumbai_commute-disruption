@@ -7,6 +7,7 @@ export type VerdictLevel = 'NO IMPACT' | 'MINOR DELAY' | 'REROUTE NEEDED';
 export type SeverityType = 'Block' | 'Cancellation' | 'Diversion' | 'Delay' | 'Maintenance' | 'General';
 export type CorridorType = 'Central' | 'Western' | 'Harbour' | 'Trans-Harbour' | 'BEST' | 'General';
 export type CommuteModeFilter = 'All' | 'Train' | 'BEST';
+export type WeatherMode = 'normal' | 'light_rain' | 'heavy_rain';
 export type TrackType = 'FAST' | 'SLOW' | 'ALL';
 export type DirectionType = 'UP' | 'DOWN' | 'BOTH';
 
@@ -153,6 +154,7 @@ export interface AnalyzeRequest {
   tone: 'casual' | 'formal';
   useBackend: boolean;
   backendBaseUrl: string;
+  weatherMode?: WeatherMode;
 }
 
 export interface StationAccessAdvisory {
@@ -195,5 +197,6 @@ verdict: VerdictLevel;
     multiplier: number;
     affectsRail: boolean;
     addedDelayMins: number;
+    weatherMode?: WeatherMode;
   };
 }

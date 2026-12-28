@@ -1,10 +1,16 @@
 import React from 'react';
 import { SCHEMATIC_NODES } from '../data/mumbaiTransitData';
 import { SEVERITY_LEVELS, usableHotspots, type WaterloggingHotspot } from '../data/waterloggingHotspots';
+import { monsoonDelayMins, scaleMultiplierForWeather } from '../services/waterloggingRisk';
+import type { WeatherMode } from '../types/commute';
 
-const summary = (spot: WaterloggingHotspot) => {
+const summary = (spot: WaterloggingHotspot, weatherMode: WeatherMode = 'heavy_rain') => {
   const level = SEVERITY_LEVELS[spot.severity];
-  return `${spot.name} (${spot.corridor} corridor): ${level.label} risk, ${level.multiplier}x. ${spot.description}`;
+  const activeMode: WeatherMode = weatherMode === 'normal' ? 'heavy_rain' : weatherMode;
+  const multiplier = scaleMultiplierForWeather(level.multiplier, activeMode);
+  const bufferMins = monsoonDelayMins(0, multiplier, activeMode);
+  const modeText = activeMode === 'light_rain' ? 'Light Rain' : 'Heavy Rain';
+  return `${spot.name} (${spot.corridor} corridor): ${level.label} risk, ${multiplier}x (+${bufferMins}m buffer in ${modeText}). ${spot.description}`;
 };
 
 function position({ anchor }: WaterloggingHotspot) {
@@ -16,19 +22,20 @@ function position({ anchor }: WaterloggingHotspot) {
   return { x, y, markerX: x + (anchor.dx ?? 0), markerY: y + (anchor.dy ?? 0) };
 }
 
-export const WaterloggingLayer: React.FC<{ selectedId: string | null; onSelect: (id: string) => void }> = ({ selectedId, onSelect }) => (
+export const WaterloggingLayer: React.FC<{ selectedId: string | null; onSelect: (id: string) => void; weatherMode?: WeatherMode }> = ({ selectedId, onSelect, weatherMode = 'heavy_rain' }) => (
   <g aria-label="Waterlogging hotspots">
     {usableHotspots().map(spot => {
       const point = position(spot);
       if (!point) return null;
       const level = SEVERITY_LEVELS[spot.severity];
+      const text = summary(spot, weatherMode);
       return (
         <g
           key={spot.id}
           data-hotspot={spot.id}
           role="button"
           tabIndex={0}
-          aria-label={summary(spot)}
+          aria-label={text}
           aria-pressed={selectedId === spot.id}
           onClick={() => onSelect(spot.id)}
           onKeyDown={event => {
@@ -38,7 +45,7 @@ export const WaterloggingLayer: React.FC<{ selectedId: string | null; onSelect: 
           }}
           className="cursor-pointer"
         >
-          <title>{summary(spot)}</title>
+          <title>{text}</title>
           <line x1={point.x} y1={point.y} x2={point.markerX} y2={point.markerY} stroke={level.color} strokeWidth="2" />
           <circle cx={point.markerX} cy={point.markerY} r={selectedId === spot.id ? 16 : 13} fill={level.color} stroke="#ffffff" strokeWidth="3" />
           <text x={point.markerX} y={point.markerY + 4} fill="#ffffff" fontSize="12" fontWeight="bold" textAnchor="middle">{level.symbol}</text>
@@ -59,10 +66,10 @@ export const WaterloggingLegend: React.FC = () => (
   </ul>
 );
 
-export const WaterloggingDetails: React.FC<{ hotspot: WaterloggingHotspot; onClose: () => void }> = ({ hotspot, onClose }) => (
+export const WaterloggingDetails: React.FC<{ hotspot: WaterloggingHotspot; onClose: () => void; weatherMode?: WeatherMode }> = ({ hotspot, onClose, weatherMode = 'heavy_rain' }) => (
   <div role="status" className="z-20 flex items-start justify-between gap-3 bg-white rounded-2xl p-4 border border-slate-200 shadow-xl text-xs text-slate-800">
     <div>
-      <p>{summary(hotspot)}</p>
+      <p>{summary(hotspot, weatherMode)}</p>
       <p className="text-[10px] text-slate-500">Static hotspot estimate, not a live flood report.</p>
     </div>
     <button type="button" onClick={onClose} className="font-bold underline">Close</button>

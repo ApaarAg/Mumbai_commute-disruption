@@ -1,11 +1,13 @@
 import { CORRIDOR_STATIONS } from '../data/mumbaiTransitData';
-import { SEVERITY_LEVELS, usableHotspots, type WaterloggingHotspot } from '../data/waterloggingHotspots';
-import type { CommuteModeFilter } from '../types/commute';
+import { SEVERITY_LEVELS, usableHotspots, type HotspotSeverity, type WaterloggingHotspot } from '../data/waterloggingHotspots';
+import type { CommuteModeFilter, WeatherMode } from '../types/commute';
 
 export const MONSOON_BASE_DELAY_MINS = 10;
+export const LIGHT_RAIN_BASE_DELAY_MINS = 5;
 export const MAX_MULTIPLIER = 1.8;
 /** Share of each additional hotspot's surcharge that counts after the worst one. */
 const EXTRA_HOTSPOT_WEIGHT = 0.25;
+const LIGHT_RAIN_SURCHARGE_SCALE = 0.5;
 
 export interface WaterloggingAssessment {
   hotspots: WaterloggingHotspot[];
@@ -13,17 +15,91 @@ export interface WaterloggingAssessment {
   affectsRail: boolean;
 }
 
-export function combinedMultiplier(hotspots: WaterloggingHotspot[]): number {
+export interface WaterloggingHubInfo {
+  station: string;
+  hubName: string;
+  severity: HotspotSeverity;
+  heavyMultiplier: number;
+  lightMultiplier: number;
+  heavyBufferMins: number;
+  lightBufferMins: number;
+  activeBufferMins: number;
+  tooltip: string;
+}
+
+const WATERLOGGING_HUBS: Record<string, { hubName: string; severity: HotspotSeverity }> = {
+  sion: { hubName: 'Sion–Kurla', severity: 'critical' },
+  kurla: { hubName: 'Sion–Kurla', severity: 'critical' },
+  dadar: { hubName: 'Dadar / Hindmata', severity: 'high' },
+  hindmata: { hubName: 'Dadar / Hindmata', severity: 'high' },
+  matunga: { hubName: 'Matunga', severity: 'moderate' },
+  chunabhatti: { hubName: 'Chunabhatti', severity: 'high' },
+  andheri: { hubName: 'Andheri Subway', severity: 'high' },
+  santacruz: { hubName: 'Milan Subway', severity: 'low' },
+  'vile parle': { hubName: 'Milan Subway', severity: 'low' },
+};
+
+export function normalizeWeatherMode(weatherMode?: WeatherMode, rainMode?: boolean): WeatherMode {
+  if (weatherMode === 'normal' || weatherMode === 'light_rain' || weatherMode === 'heavy_rain') {
+    return weatherMode;
+  }
+  return rainMode ? 'heavy_rain' : 'normal';
+}
+
+export function scaleMultiplierForWeather(heavyMultiplier: number, weatherMode: WeatherMode): number {
+  if (weatherMode === 'normal') return 1;
+  if (weatherMode === 'light_rain') {
+    return Math.round((1 + (heavyMultiplier - 1) * LIGHT_RAIN_SURCHARGE_SCALE) * 100) / 100;
+  }
+  return heavyMultiplier;
+}
+
+export function combinedMultiplier(hotspots: WaterloggingHotspot[], weatherMode: WeatherMode = 'heavy_rain'): number {
+  if (weatherMode === 'normal') return 1;
   const [worst = 0, ...others] = hotspots
     .map(spot => SEVERITY_LEVELS[spot.severity].multiplier - 1)
     .sort((a, b) => b - a);
   const total = 1 + worst + EXTRA_HOTSPOT_WEIGHT * others.reduce((sum, value) => sum + value, 0);
-  return Math.round(Math.min(total, MAX_MULTIPLIER) * 100) / 100;
+  const heavy = Math.round(Math.min(total, MAX_MULTIPLIER) * 100) / 100;
+  return scaleMultiplierForWeather(heavy, weatherMode);
 }
 
 /** (advisory delay + monsoon base allowance) scaled by the multiplier. */
-export const monsoonDelayMins = (advisoryDelayMins: number, multiplier: number): number =>
-  Math.round((advisoryDelayMins + MONSOON_BASE_DELAY_MINS) * multiplier);
+export const monsoonDelayMins = (
+  advisoryDelayMins: number,
+  multiplier: number,
+  weatherMode: WeatherMode = 'heavy_rain',
+): number => {
+  if (weatherMode === 'normal') return advisoryDelayMins;
+  const base = weatherMode === 'light_rain' ? LIGHT_RAIN_BASE_DELAY_MINS : MONSOON_BASE_DELAY_MINS;
+  return Math.round((advisoryDelayMins + base) * multiplier);
+};
+
+export function getWaterloggingHubInfo(stationName: string, weatherMode: WeatherMode = 'normal'): WaterloggingHubInfo | null {
+  const key = stationName.trim().toLowerCase();
+  const entry = WATERLOGGING_HUBS[key];
+  if (!entry) return null;
+  const heavyMultiplier = SEVERITY_LEVELS[entry.severity].multiplier;
+  const lightMultiplier = scaleMultiplierForWeather(heavyMultiplier, 'light_rain');
+  const heavyBufferMins = monsoonDelayMins(0, heavyMultiplier, 'heavy_rain');
+  const lightBufferMins = monsoonDelayMins(0, lightMultiplier, 'light_rain');
+  const activeBufferMins = weatherMode === 'heavy_rain' ? heavyBufferMins : weatherMode === 'light_rain' ? lightBufferMins : 0;
+  const levelLabel = SEVERITY_LEVELS[entry.severity].label;
+  const tooltip = weatherMode === 'normal'
+    ? `Waterlogging-prone hub (${entry.hubName}, ${levelLabel} ${heavyMultiplier}x): adds +${lightBufferMins}m buffer in Light Rain or +${heavyBufferMins}m in Heavy Rain.`
+    : `Waterlogging-prone hub (${entry.hubName}, ${levelLabel} ${scaleMultiplierForWeather(heavyMultiplier, weatherMode)}x): +${activeBufferMins}m added buffer time in ${weatherMode === 'light_rain' ? 'Light Rain' : 'Heavy Rain / Waterlogging'}.`;
+  return {
+    station: stationName.trim(),
+    hubName: entry.hubName,
+    severity: entry.severity,
+    heavyMultiplier,
+    lightMultiplier,
+    heavyBufferMins,
+    lightBufferMins,
+    activeBufferMins,
+    tooltip,
+  };
+}
 
 const indexOn = (stations: string[], name: string) =>
   stations.findIndex(station => station.toLowerCase() === name.trim().toLowerCase());
@@ -47,8 +123,9 @@ export function assessWaterloggingRisk(
   destination: string,
   mode: CommuteModeFilter,
   hotspots?: WaterloggingHotspot[],
+  weatherMode: WeatherMode = 'heavy_rain',
 ): WaterloggingAssessment {
-  if (mode === 'BEST') return { hotspots: [], multiplier: 1, affectsRail: false };
+  if (mode === 'BEST' || weatherMode === 'normal') return { hotspots: [], multiplier: 1, affectsRail: false };
   const usable = usableHotspots(hotspots);
   const ends = [origin, destination].map(name => name.trim().toLowerCase());
   const access = usable.filter(spot => spot.kind === 'road-access' && spot.stations.some(s => ends.includes(s.toLowerCase())));
@@ -59,9 +136,9 @@ export function assessWaterloggingRisk(
     const from = indexOn(line, origin), to = indexOn(line, destination);
     if (from < 0 || to < 0) continue;
     const found = usable.filter(spot => spot.kind === 'track' && spot.corridor === corridor && passesThrough(line, from, to, spot));
-    if (combinedMultiplier(found) > combinedMultiplier(track)) track = found;
+    if (combinedMultiplier(found, weatherMode) > combinedMultiplier(track, weatherMode)) track = found;
   }
 
   const all = [...track, ...access];
-  return { hotspots: all, multiplier: combinedMultiplier(all), affectsRail: track.length > 0 };
+  return { hotspots: all, multiplier: combinedMultiplier(all, weatherMode), affectsRail: track.length > 0 };
 }
