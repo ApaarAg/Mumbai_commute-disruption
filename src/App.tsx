@@ -13,6 +13,7 @@ import {
 import { AnalysisResult, CommuteModeFilter, ScheduleRow, TimeShiftOption } from './types/commute';
 import { Navbar } from './components/Navbar';
 import { workspaceShortcut } from './utils/workspaceAccessibility';
+import { areSameStation } from './utils/stationSelect';
 import { OverviewWorkbench } from './components/OverviewWorkbench';
 import { TransitMapView } from './components/TransitMapView';
 import { SchedulesView } from './components/SchedulesView';
@@ -69,6 +70,12 @@ export default function App() {
   }, [origin, destination]);
 
   const handleAnalyze = async () => {
+    if (areSameStation(origin, destination)) {
+      activeRequestRef.current?.abort();
+      activeRequestRef.current = null;
+      setIsLoading(false);
+      return;
+    }
     activeRequestRef.current?.abort();
     const controller = new AbortController();
     activeRequestRef.current = controller;
