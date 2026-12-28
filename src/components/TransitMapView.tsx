@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { SCHEMATIC_NODES, CORRIDOR_LINES, CORRIDOR_STATIONS } from '../data/mumbaiTransitData';
 import { MapSegmentAlert, TimeShiftOption, WeatherMode } from '../types/commute';
 import { WaterloggingDetails, WaterloggingLayer, WaterloggingLegend } from './WaterloggingLayer';
 import { usableHotspots } from '../data/waterloggingHotspots';
 import { copyTextToClipboard } from '../utils/clipboard';
+import { clampMapScale, zoomMapAtPoint } from '../utils/mapTransform';
 import { MapPin, ArrowRight, ShieldAlert, X, Train, Clock, AlertTriangle, Layers, Info, Check, ZoomIn, ZoomOut, RotateCcw, Bus } from 'lucide-react';
 
 interface TransitMapViewProps {
@@ -77,7 +78,17 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
-  const dragStart = useRef({ x: 0, y: 0 });
+  const mapViewportRef = useRef<HTMLDivElement>(null);
+  const transformRef = useRef({ scale: 1, pan: { x: 0, y: 0 } });
+  const activePointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<
+    | { type: 'pan'; pointerId: number; x: number; y: number; pan: { x: number; y: number } }
+    | { type: 'pinch'; distance: number; midpoint: { x: number; y: number }; scale: number; pan: { x: number; y: number } }
+    | null
+  >(null);
+  const suppressStationClick = useRef(false);
+
+  transformRef.current = { scale, pan };
 
   const selectedHotspot = showWaterlogging ? usableHotspots().find(spot => spot.id === selectedHotspotId) : undefined;
   const activeStationNode = SCHEMATIC_NODES.find(n => n.id.toLowerCase() === activeStationId.toLowerCase() || n.name.toLowerCase() === activeStationId.toLowerCase()) || SCHEMATIC_NODES[0];
@@ -85,21 +96,124 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
   const hoveredStationNode = hoveredStationId ? SCHEMATIC_NODES.find(n => n.id.toLowerCase() === hoveredStationId.toLowerCase() || n.name.toLowerCase() === hoveredStationId.toLowerCase()) : null;
   const hoveredMeta = hoveredStationNode ? (STATION_META[hoveredStationNode.name] || { fullName: hoveredStationNode.name, lines: hoveredStationNode.corridors, waterlogRisk: 'Low' }) : null;
 
-  const handleZoomIn = () => setScale(s => Math.min(2.5, s + 0.25));
-  const handleZoomOut = () => setScale(s => Math.max(0.75, s - 0.25));
-  const handleResetZoom = () => { setScale(1); setPan({ x: 0, y: 0 }); };
+  const updateMapTransform = (nextScale: number, nextPan: { x: number; y: number }) => {
+    transformRef.current = { scale: nextScale, pan: nextPan };
+    setScale(nextScale);
+    setPan(nextPan);
+  };
 
-  const handleMouseDown = (e: React.MouseEvent) => {
+  const handleZoomIn = () => {
+    const { scale: currentScale, pan: currentPan } = transformRef.current;
+    updateMapTransform(clampMapScale(currentScale + 0.25), currentPan);
+  };
+  const handleZoomOut = () => {
+    const { scale: currentScale, pan: currentPan } = transformRef.current;
+    updateMapTransform(clampMapScale(currentScale - 0.25), currentPan);
+  };
+  const handleResetZoom = () => updateMapTransform(1, { x: 0, y: 0 });
+
+  const getPinchDetails = (points: { x: number; y: number }[]) => {
+    const [first, second] = points;
+    const rect = mapViewportRef.current?.getBoundingClientRect();
+    if (!rect || !first || !second) return null;
+
+    return {
+      distance: Math.hypot(second.x - first.x, second.y - first.y),
+      midpoint: {
+        x: (first.x + second.x) / 2 - rect.left - rect.width / 2,
+        y: (first.y + second.y) / 2 - rect.top - rect.height / 2,
+      },
+    };
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    suppressStationClick.current = false;
+
+    if (activePointers.current.size >= 2) {
+      const details = getPinchDetails([...activePointers.current.values()]);
+      if (details) {
+        gesture.current = { type: 'pinch', ...details, scale, pan };
+      }
+    } else {
+      gesture.current = {
+        type: 'pan',
+        pointerId: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        pan,
+      };
+    }
     setIsDragging(true);
-    dragStart.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging) return;
-    setPan({ x: e.clientX - dragStart.current.x, y: e.clientY - dragStart.current.y });
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!activePointers.current.has(e.pointerId)) return;
+    activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    const points = [...activePointers.current.values()];
+    if (points.length >= 2 && gesture.current?.type === 'pinch') {
+      const details = getPinchDetails(points);
+      if (!details || gesture.current.distance === 0) return;
+      const pinch = gesture.current;
+      const nextScale = clampMapScale(pinch.scale * details.distance / pinch.distance);
+      const anchoredPan = zoomMapAtPoint(pinch.scale, pinch.pan, nextScale, pinch.midpoint);
+      updateMapTransform(nextScale, {
+        x: anchoredPan.x + details.midpoint.x - pinch.midpoint.x,
+        y: anchoredPan.y + details.midpoint.y - pinch.midpoint.y,
+      });
+      suppressStationClick.current = true;
+      return;
+    }
+
+    const panGesture = gesture.current;
+    if (panGesture?.type !== 'pan' || panGesture.pointerId !== e.pointerId) return;
+    const deltaX = e.clientX - panGesture.x;
+    const deltaY = e.clientY - panGesture.y;
+    if (Math.hypot(deltaX, deltaY) > 4) suppressStationClick.current = true;
+    updateMapTransform(scale, { x: panGesture.pan.x + deltaX, y: panGesture.pan.y + deltaY });
   };
 
-  const handleMouseUp = () => setIsDragging(false);
+  const finishPointerGesture = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointers.current.delete(e.pointerId);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    const remaining = [...activePointers.current.entries()];
+    if (remaining.length >= 2) {
+      const details = getPinchDetails(remaining.map(([, point]) => point));
+      if (details) gesture.current = { type: 'pinch', ...details, scale, pan };
+    } else if (remaining.length === 1) {
+      const [pointerId, point] = remaining[0];
+      gesture.current = { type: 'pan', pointerId, x: point.x, y: point.y, pan };
+    } else {
+      gesture.current = null;
+      setIsDragging(false);
+    }
+  };
+
+  useEffect(() => {
+    const viewport = mapViewportRef.current;
+    if (!viewport) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = viewport.getBoundingClientRect();
+      const point = {
+        x: e.clientX - rect.left - rect.width / 2,
+        y: e.clientY - rect.top - rect.height / 2,
+      };
+      const { scale: currentScale, pan: currentPan } = transformRef.current;
+      const nextScale = clampMapScale(currentScale * Math.exp(-e.deltaY * 0.001));
+      updateMapTransform(nextScale, zoomMapAtPoint(currentScale, currentPan, nextScale, point));
+    };
+
+    viewport.addEventListener('wheel', handleWheel, { passive: false });
+    return () => viewport.removeEventListener('wheel', handleWheel);
+  }, []);
 
   const toggleCorridorFilter = (corridor: string) => {
     setActiveCorridorFilters(prev =>
@@ -171,13 +285,7 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         {/* Left Interactive Map Canvas (col-span-8) */}
-        <div 
-          className="lg:col-span-8 relative min-h-[720px] overflow-hidden bg-[#0b0f19] rounded-3xl border border-slate-800 shadow-2xl p-4 flex flex-col cursor-grab active:cursor-grabbing select-none"
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
-        >
+        <div className="lg:col-span-8 relative min-h-[720px] overflow-hidden bg-[#0b0f19] rounded-3xl border border-slate-800 shadow-2xl p-4 flex flex-col">
           {/* Floating Zoom & Reset Controls in Bottom-Right */}
           <div className="absolute bottom-4 right-4 z-20 flex flex-col gap-1.5 bg-[#111827]/90 backdrop-blur-xl p-1.5 rounded-2xl border border-slate-800 shadow-2xl">
             <button onClick={handleZoomIn} aria-label="Zoom in" className="p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer" title="Zoom In"><ZoomIn className="w-4 h-4" /></button>
@@ -219,12 +327,19 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
           )}
 
           {/* SVG Map Canvas with Pan/Zoom Transform */}
-          <div className="relative flex-1 w-full h-full flex items-center justify-center overflow-hidden">
+          <div
+            ref={mapViewportRef}
+            className={`relative flex-1 w-full h-full flex items-center justify-center overflow-hidden touch-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={finishPointerGesture}
+            onPointerCancel={finishPointerGesture}
+          >
             <svg
               viewBox="0 0 1000 850"
               preserveAspectRatio="xMidYMid meet"
               className="w-full h-full transition-transform duration-75 ease-out"
-              style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})` }}
+              style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`, transformOrigin: '50% 50%' }}
             >
               {/* Corridor Lines */}
               {CORRIDOR_LINES.map((line) => {
@@ -275,7 +390,14 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
                 return (
                   <g
                     key={node.id}
-                    onClick={(e) => { e.stopPropagation(); setActiveStationId(node.name); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (suppressStationClick.current) {
+                        suppressStationClick.current = false;
+                        return;
+                      }
+                      setActiveStationId(node.name);
+                    }}
                     onMouseEnter={() => setHoveredStationId(node.name)}
                     onMouseLeave={() => setHoveredStationId(null)}
                     className="cursor-pointer group"
