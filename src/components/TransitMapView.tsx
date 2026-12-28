@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { SCHEMATIC_NODES, CORRIDOR_LINES, CORRIDOR_STATIONS } from '../data/mumbaiTransitData';
 import { MapSegmentAlert, TimeShiftOption, WeatherMode } from '../types/commute';
 import { WaterloggingDetails, WaterloggingLayer, WaterloggingLegend } from './WaterloggingLayer';
@@ -68,6 +68,8 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
   const [mapModeFilter, setMapModeFilter] = useState<'All' | 'Railway' | 'BEST'>('All');
   const [sliderTime, setSliderTime] = useState(750); // 12:30 PM in minutes
   const [activeCorridorFilters, setActiveCorridorFilters] = useState<string[]>(['Central', 'Western', 'Harbour', 'Trans-Harbour', 'BEST']);
+  const [corridorToast, setCorridorToast] = useState<{ id: number; message: string; enabled: boolean } | null>(null);
+  const toastIdRef = useRef(0);
   const [showWaterlogging, setShowWaterlogging] = useState(true);
   const [selectedHotspotId, setSelectedHotspotId] = useState<string | null>(null);
   const [activeStationId, setActiveStationId] = useState<string>('Kurla');
@@ -101,10 +103,25 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
 
   const handleMouseUp = () => setIsDragging(false);
 
+  useEffect(() => {
+    if (!corridorToast) return;
+    const timer = window.setTimeout(() => {
+      setCorridorToast((current) => (current?.id === corridorToast.id ? null : current));
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [corridorToast]);
+
   const toggleCorridorFilter = (corridor: string) => {
+    const isCurrentlyActive = activeCorridorFilters.includes(corridor);
     setActiveCorridorFilters(prev =>
       prev.includes(corridor) ? prev.filter(c => c !== corridor) : [...prev, corridor]
     );
+    toastIdRef.current += 1;
+    setCorridorToast({
+      id: toastIdRef.current,
+      message: `${corridor} corridor ${isCurrentlyActive ? 'disabled' : 'enabled'}.`,
+      enabled: !isCurrentlyActive,
+    });
   };
 
   const getNodeCoord = (name: string) => {
@@ -135,6 +152,8 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
             return (
               <button
                 key={corridor}
+                type="button"
+                aria-pressed={active}
                 onClick={() => toggleCorridorFilter(corridor)}
                 className={`px-3 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                   active ? 'bg-indigo-600/30 border-indigo-500/50 text-white shadow-sm' : 'bg-[#0b0f19] border-slate-800 text-slate-400'
@@ -433,6 +452,37 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
           </div>
         </div>
 
+      </div>
+
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-40 pointer-events-none flex justify-center sm:justify-end"
+      >
+        {corridorToast && (
+          <div
+            className={`pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border shadow-2xl backdrop-blur-xl text-xs font-semibold max-w-sm w-full sm:w-auto ${
+              corridorToast.enabled
+                ? 'bg-[#111827]/95 border-emerald-500/40 text-emerald-100'
+                : 'bg-[#111827]/95 border-slate-700 text-slate-200'
+            }`}
+          >
+            <Check
+              className={`w-4 h-4 shrink-0 ${corridorToast.enabled ? 'text-emerald-400' : 'text-slate-400'}`}
+              aria-hidden="true"
+            />
+            <span className="flex-1">{corridorToast.message}</span>
+            <button
+              type="button"
+              onClick={() => setCorridorToast(null)}
+              aria-label="Dismiss corridor notification"
+              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
 
     </div>
