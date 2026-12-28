@@ -1,9 +1,19 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+  .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
 
 /* Accessible focus indicators remain visible even on controls with focus:outline-none. */
 :is(button, a, input, textarea, select, [role="tab"], [role="tabpanel"]):focus-visible {
-  outline: 3px solid #1d4ed8;
-  outline-offset: 3px;
+  outline: 3px solid #818cf8;
+  outline-offset: 2px;
 }
 
 /* Bound station picker dropdown list on short mobile viewports (< 700px) with internal scrolling. */
@@ -12,4 +22,17 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Glassmorphism utility */
+.glass-panel {
+  background: rgba(17, 24, 39, 0.75);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-panel-light {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
 }

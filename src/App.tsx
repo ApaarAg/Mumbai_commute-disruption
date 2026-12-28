@@ -21,6 +21,44 @@ import { TransitMapView } from './components/TransitMapView';
 import { SchedulesView } from './components/SchedulesView';
 import { DiffSimulatorView } from './components/DiffSimulatorView';
 import { StatusPingView } from './components/StatusPingView';
+import { XCircle } from 'lucide-react';
+
+class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error?: Error }> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error("AURA Error Boundary caught an error:", error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="max-w-md mx-auto mt-20 p-8 bg-white rounded-3xl border border-rose-200 shadow-2xl text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+            <XCircle className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-bold text-slate-900">Something went wrong in the AURA planner</h3>
+          <p className="text-xs text-slate-500">{this.state.error?.message || 'An unexpected rendering or calculation error occurred.'}</p>
+          <button
+            onClick={() => {
+              this.setState({ hasError: false, error: undefined });
+              localStorage.clear();
+              window.location.reload();
+            }}
+            className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition-all"
+          >
+            Reset Planner & Reload
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const [activeView, setActiveView] = useState<number>(1);
@@ -39,7 +77,7 @@ export default function App() {
   const [modeFilter, setModeFilter] = useState<CommuteModeFilter>('All');
   const [rawAdvisoriesText, setRawAdvisoriesText] = useState(SUNDAY_MEGA_BLOCK_PACK);
 
-  const [useBackend, setUseBackend] = useState(true);
+  const [useBackend, setUseBackend] = useState(false); // Default to client-first resilient architecture
   const [backendBaseUrl, setBackendBaseUrl] = useState('');
   const [showApiSettings, setShowApiSettings] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'idle' | 'checking' | 'connected' | 'offline'>('idle');
@@ -64,7 +102,6 @@ export default function App() {
       event.preventDefault();
       if (action.type === 'view') {
         setActiveView(action.view);
-        // Focus follows navigation for keyboard and screen-reader users.
         document.getElementById(`workspace-tab-${action.view}`)?.focus();
       } else {
         handleSwapStations();
@@ -101,7 +138,6 @@ export default function App() {
         signal: controller.signal,
         weatherMode,
       });
-      // A slower, older request must not overwrite the current result.
       if (controller.signal.aborted || request !== latestRequest.current) return;
       setAnalysisResult(res);
       if (shouldScrollResultsRef.current) {
@@ -163,21 +199,23 @@ export default function App() {
         onOpenSettings={() => setShowApiSettings(true)}
       />
 
-      <HealthBanner
-        isOffline={health.isOffline}
-        isRetrying={health.isRetrying}
-        lastError={health.lastError}
-        onRetry={() => {
-          void health.retry();
-        }}
-      />
+      {useBackend && (
+        <HealthBanner
+          isOffline={health.isOffline}
+          isRetrying={health.isRetrying}
+          lastError={health.lastError}
+          onRetry={() => {
+            void health.retry();
+          }}
+        />
+      )}
 
       {/* API Settings Modal */}
       {showApiSettings && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white text-slate-900 p-6 rounded-3xl max-w-md w-full border border-slate-200 shadow-2xl space-y-4">
             <h3 className="text-base font-bold text-slate-900">Configure Backend API</h3>
-            <p className="text-xs text-slate-500">Connect to your FastAPI or Node backend endpoint for real-time diff analysis.</p>
+            <p className="text-xs text-slate-500">Connect to your FastAPI or Node backend endpoint for real-time diff analysis (optional; client-first mode is fully active by default).</p>
             
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-slate-700">Backend URL:</label>
@@ -196,7 +234,7 @@ export default function App() {
                 onChange={(e) => setUseBackend(e.target.checked)}
                 className="rounded text-blue-600 w-4 h-4"
               />
-              <span className="text-xs text-slate-700">Enable Backend API Integration</span>
+              <span className="text-xs text-slate-700">Enable Optional Backend API Integration</span>
             </div>
 
             <div className="pt-2 flex items-center justify-between">
@@ -219,90 +257,90 @@ export default function App() {
 
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
 
-      {/* Main View Container */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-        <section id="workspace-panel-1" role="tabpanel" aria-labelledby="workspace-tab-1" tabIndex={0} hidden={activeView !== 1}>
-        {activeView === 1 && (
-          <OverviewWorkbench
-            origin={origin}
-            setOrigin={setOrigin}
-            destination={destination}
-            setDestination={setDestination}
-            onSwapStations={handleSwapStations}
-            travelTime={travelTime}
-            setTravelTime={setTravelTime}
-            bufferMinutes={bufferMinutes}
-            setBufferMinutes={setBufferMinutes}
-            modeFilter={modeFilter}
-            setModeFilter={setModeFilter}
-            rawAdvisoriesText={rawAdvisoriesText}
-            setRawAdvisoriesText={setRawAdvisoriesText}
-            analysisResult={analysisResult}
-            isLoading={isLoading}
-            onAnalyze={() => handleAnalyze(true)}
-            resultsFocusTrigger={resultsFocusTrigger}
-            weatherMode={weatherMode}
-            setWeatherMode={setWeatherMode}
-            onJumpView={(v) => setActiveView(v)}
-            selectedTrip={selectedTrip}
-            onSelectTrip={(trip) => { setSelectedTrip(trip); setTravelTime(trip.adjustedDeparture); }}
-          />
-        )}
-        </section>
+      {/* Main View Container with Error Boundary */}
+      <ErrorBoundary>
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+          <section id="workspace-panel-1" role="tabpanel" aria-labelledby="workspace-tab-1" tabIndex={0} hidden={activeView !== 1}>
+          {activeView === 1 && (
+            <OverviewWorkbench
+              origin={origin}
+              setOrigin={setOrigin}
+              destination={destination}
+              setDestination={setDestination}
+              onSwapStations={handleSwapStations}
+              travelTime={travelTime}
+              setTravelTime={setTravelTime}
+              bufferMinutes={bufferMinutes}
+              setBufferMinutes={setBufferMinutes}
+              modeFilter={modeFilter}
+              setModeFilter={setModeFilter}
+              rawAdvisoriesText={rawAdvisoriesText}
+              setRawAdvisoriesText={setRawAdvisoriesText}
+              analysisResult={analysisResult}
+              isLoading={isLoading}
+              onAnalyze={() => handleAnalyze(true)}
+              resultsFocusTrigger={resultsFocusTrigger}
+              weatherMode={weatherMode}
+              setWeatherMode={setWeatherMode}
+              onJumpView={(v) => setActiveView(v)}
+              selectedTrip={selectedTrip}
+              onSelectTrip={(trip) => { setSelectedTrip(trip); setTravelTime(trip.adjustedDeparture); }}
+            />
+          )}
+          </section>
 
-        <section id="workspace-panel-2" role="tabpanel" aria-labelledby="workspace-tab-2" tabIndex={0} hidden={activeView !== 2}>
-        {activeView === 2 && (
-          <TransitMapView
-            origin={origin}
-            setOrigin={setOrigin}
-            destination={destination}
-            setDestination={setDestination}
-            mapAlerts={analysisResult?.mapAlerts || []}
-            timeShifts={analysisResult?.timeShifts || []}
-            weatherMode={weatherMode}
-          />
-        )}
-        </section>
+          <section id="workspace-panel-2" role="tabpanel" aria-labelledby="workspace-tab-2" tabIndex={0} hidden={activeView !== 2}>
+          {activeView === 2 && (
+            <TransitMapView
+              origin={origin}
+              setOrigin={setOrigin}
+              destination={destination}
+              setDestination={setDestination}
+              mapAlerts={analysisResult?.mapAlerts || []}
+              timeShifts={analysisResult?.timeShifts || []}
+              weatherMode={weatherMode}
+            />
+          )}
+          </section>
 
-        <section id="workspace-panel-3" role="tabpanel" aria-labelledby="workspace-tab-3" tabIndex={0} hidden={activeView !== 3}>
-        {activeView === 3 && (
-          <SchedulesView
-            schedules={analysisResult?.schedules || []}
-            origin={origin}
-            destination={destination}
-            travelTime={travelTime}
-          />
-        )}
-        </section>
+          <section id="workspace-panel-3" role="tabpanel" aria-labelledby="workspace-tab-3" tabIndex={0} hidden={activeView !== 3}>
+          {activeView === 3 && (
+            <SchedulesView
+              schedules={analysisResult?.schedules || []}
+              origin={origin}
+              destination={destination}
+              travelTime={travelTime}
+            />
+          )}
+          </section>
 
-        <section id="workspace-panel-4" role="tabpanel" aria-labelledby="workspace-tab-4" tabIndex={0} hidden={activeView !== 4}>
-        {activeView === 4 && analysisResult && (
-          <DiffSimulatorView
-            analysisResult={analysisResult}
-            selectedTimeShift={selectedTimeShift}
-            onSelectTimeShift={(shift) => setSelectedTimeShift(shift)}
-            onUseBestTimeShiftInPing={handleUseBestTimeShiftInPing}
-            origin={origin}
-            destination={destination}
-            departureTime={travelTime}
-          />
-        )}
-        </section>
+          <section id="workspace-panel-4" role="tabpanel" aria-labelledby="workspace-tab-4" tabIndex={0} hidden={activeView !== 4}>
+          {activeView === 4 && analysisResult && (
+            <DiffSimulatorView
+              analysisResult={analysisResult}
+              selectedTimeShift={selectedTimeShift}
+              onSelectTimeShift={(shift) => setSelectedTimeShift(shift)}
+              onUseBestTimeShiftInPing={handleUseBestTimeShiftInPing}
+              origin={origin}
+              destination={destination}
+              departureTime={travelTime}
+            />
+          )}
+          </section>
 
-        <section id="workspace-panel-5" role="tabpanel" aria-labelledby="workspace-tab-5" tabIndex={0} hidden={activeView !== 5}>
-        {activeView === 5 && analysisResult && (
-          <StatusPingView
-            analysisResult={analysisResult}
-            origin={origin}
-            destination={destination}
-            travelTime={travelTime}
-            selectedTimeShift={selectedTimeShift}
-          />
-        )}
-        </section>
-      </main>
+          <section id="workspace-panel-5" role="tabpanel" aria-labelledby="workspace-tab-5" tabIndex={0} hidden={activeView !== 5}>
+          {activeView === 5 && analysisResult && (
+            <StatusPingView
+              analysisResult={analysisResult}
+              origin={origin}
+              destination={destination}
+              travelTime={travelTime}
+              selectedTimeShift={selectedTimeShift}
+            />
+          )}
+          </section>
+        </main>
+      </ErrorBoundary>
     </div>
   );
 }
-
-

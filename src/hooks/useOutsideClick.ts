@@ -6,7 +6,7 @@
 import { RefObject, useEffect, useRef } from 'react';
 
 export interface NodeContainsLike {
-  contains: (target: EventTarget | null) => boolean;
+  contains: (target: Node | null) => boolean;
 }
 
 /**
@@ -22,7 +22,7 @@ export function registerOutsideClick(
   const listener = (event: Event) => {
     const el = getElement();
     if (!el) return;
-    if (el.contains(event.target)) return;
+    if (el.contains(event.target as Node)) return;
     handler(event);
   };
 
