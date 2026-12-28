@@ -10,6 +10,7 @@ import {
   nextStationHighlightIndex,
   scrollActiveOptionIntoView,
 } from '../utils/stationSelect';
+import { useOutsideClick } from '../hooks/useOutsideClick';
 
 export interface StationSelectProps {
   id: string;
@@ -70,15 +71,19 @@ export const StationSelect: React.FC<StationSelectProps> = ({
     setQuery('');
   }, [value]);
 
+  useOutsideClick(containerRef, closeDropdown, isOpen);
+
   useEffect(() => {
     if (!isOpen) return;
-    const handleOutsidePointerDown = (event: PointerEvent | MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        closeDropdown();
-      }
+    const handleDocumentKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeDropdown();
+      inputRef.current?.focus();
     };
-    document.addEventListener('pointerdown', handleOutsidePointerDown);
-    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown);
+    document.addEventListener('keydown', handleDocumentKeyDown, true);
+    return () => document.removeEventListener('keydown', handleDocumentKeyDown, true);
   }, [isOpen]);
 
   useEffect(() => {
@@ -158,6 +163,11 @@ export const StationSelect: React.FC<StationSelectProps> = ({
           onFocus={() => {
             if (!isOpen) openDropdown();
           }}
+          onBlur={(event) => {
+            if (!containerRef.current?.contains(event.relatedTarget as Node | null)) {
+              closeDropdown();
+            }
+          }}
           onClick={() => {
             if (!isOpen) openDropdown();
           }}
@@ -210,6 +220,7 @@ export const StationSelect: React.FC<StationSelectProps> = ({
                   role="option"
                   aria-selected={isSelected}
                   onMouseDown={(event) => event.preventDefault()}
+                  onPointerDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setHighlightedIndex(index)}
                   onClick={() => commitSelection(station)}
                   className={`flex items-center justify-between px-3.5 py-2 text-xs cursor-pointer transition-colors ${
