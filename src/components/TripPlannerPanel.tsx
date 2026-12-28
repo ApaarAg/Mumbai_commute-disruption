@@ -18,6 +18,14 @@ import { CORRIDOR_STATIONS } from '../services/commuteAnalyzer';
 import { CommuteModeFilter, ScheduleRow } from '../types/commute';
 import { StationSelect } from './StationSelect';
 import { areSameStation, SAME_STATION_ERROR } from '../utils/stationSelect';
+import { CROWD_DISCLAIMER, estimateCrowdComfort, type CrowdLevel } from '../utils/crowdComfort';
+import { formatCount } from '../utils/formatCount';
+
+const CROWD_BADGE_CLASSES: Record<CrowdLevel, string> = {
+  Low: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  Moderate: 'bg-amber-50 text-amber-800 border-amber-200',
+  High: 'bg-rose-50 text-rose-800 border-rose-200',
+};
 
 interface TripPlannerPanelProps {
   origin: string;
@@ -315,6 +323,7 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
             <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
               {schedules.map((sch) => {
                 const isSelected = selectedTrip?.id === sch.id;
+                const crowd = estimateCrowdComfort(sch, origin, destination);
                 return (
                   <div
                     key={sch.id}
@@ -326,7 +335,7 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
                     }`}
                   >
                     <div>
-                      <div className="flex items-center space-x-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-bold text-xs text-slate-900">{sch.lineOrRoute}</span>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
                           sch.status === 'Available' ? 'bg-emerald-100 text-emerald-800' :
@@ -334,18 +343,33 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
                         }`}>
                           {sch.status}
                         </span>
+                        {crowd && (
+                          <span
+                            title={crowd.reason}
+                            aria-label={`${crowd.label}: ${crowd.reason}`}
+                            className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${CROWD_BADGE_CLASSES[crowd.level]}`}
+                          >
+                            {crowd.label}
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] text-slate-500 mt-0.5">{sch.statusNote}</p>
                     </div>
 
                     <div className="text-right shrink-0">
                       <span className="text-xs font-black text-slate-900 block">{sch.adjustedDeparture}</span>
-                      <span className="text-[10px] text-slate-400 font-mono">{sch.platformOrFrequency}</span>
+                      <span className="text-[10px] text-slate-400 font-mono block">
+                        {sch.adjustedDurationMins} min
+                        {sch.stopByStop && sch.stopByStop.length > 0 ? ` · ${formatCount(sch.stopByStop.length, 'stop', 'stops')}` : ''}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-mono block">{sch.platformOrFrequency}</span>
                     </div>
                   </div>
                 );
               })}
             </div>
+
+            <p className="text-[10px] text-slate-500 leading-relaxed">{CROWD_DISCLAIMER}</p>
 
             <button
               onClick={() => { if (selectedTrip) setTravelTime(selectedTrip.adjustedDeparture); setPlannerStep(3); onLockPlan(); }}
