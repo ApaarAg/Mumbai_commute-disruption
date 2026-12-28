@@ -12,6 +12,8 @@ import {
 } from './services/commuteAnalyzer';
 import { AnalysisResult, CommuteModeFilter, ScheduleRow, TimeShiftOption } from './types/commute';
 import { Navbar } from './components/Navbar';
+import { HealthBanner } from './components/HealthBanner';
+import { useHealthCheck } from './hooks/useHealthCheck';
 import { workspaceShortcut } from './utils/workspaceAccessibility';
 import { OverviewWorkbench } from './components/OverviewWorkbench';
 import { TransitMapView } from './components/TransitMapView';
@@ -38,6 +40,7 @@ export default function App() {
   const [backendBaseUrl, setBackendBaseUrl] = useState('');
   const [showApiSettings, setShowApiSettings] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'idle' | 'checking' | 'connected' | 'offline'>('idle');
+  const health = useHealthCheck({ baseUrl: backendBaseUrl, enabled: useBackend });
 
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -119,7 +122,9 @@ export default function App() {
 
   const handleTestConnection = async () => {
     setConnectionStatus('checking');
-    const ok = await testBackendConnection(backendBaseUrl);
+    const ok = useBackend
+      ? await health.retry()
+      : await testBackendConnection(backendBaseUrl);
     setConnectionStatus(ok ? 'connected' : 'offline');
   };
 
@@ -141,6 +146,15 @@ export default function App() {
         destination={destination}
         travelTime={travelTime}
         onOpenSettings={() => setShowApiSettings(true)}
+      />
+
+      <HealthBanner
+        isOffline={health.isOffline}
+        isRetrying={health.isRetrying}
+        lastError={health.lastError}
+        onRetry={() => {
+          void health.retry();
+        }}
       />
 
       {/* API Settings Modal */}
