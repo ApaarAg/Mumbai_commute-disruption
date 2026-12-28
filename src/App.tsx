@@ -10,7 +10,7 @@ import {
   testBackendConnection,
   SUNDAY_MEGA_BLOCK_PACK 
 } from './services/commuteAnalyzer';
-import { AnalysisResult, CommuteModeFilter, ScheduleRow, TimeShiftOption } from './types/commute';
+import { AnalysisResult, CommuteModeFilter, ScheduleRow, TimeShiftOption, WeatherMode } from './types/commute';
 import { Navbar } from './components/Navbar';
 import { HealthBanner } from './components/HealthBanner';
 import { useHealthCheck } from './hooks/useHealthCheck';
@@ -31,7 +31,7 @@ export default function App() {
   const [announcement, setAnnouncement] = useState('');
   const [travelTime, setTravelTime] = useState(initialRoute.travelTime);
   useRouteQuerySync(origin, destination, travelTime);
-  const [rainMode, setRainMode] = useState(false);
+  const [weatherMode, setWeatherMode] = useState<WeatherMode>('normal');
   const latestRequest = useRef(0);
   const shouldScrollResultsRef = useRef(false);
   const [resultsFocusTrigger, setResultsFocusTrigger] = useState(0);
@@ -74,18 +74,14 @@ export default function App() {
     return () => window.removeEventListener('keydown', onWorkspaceKeyDown);
   }, [origin, destination]);
 
- fix/75-results-scroll-focus
   const handleAnalyze = async (focusResults = false) => {
-    if (focusResults) shouldScrollResultsRef.current = true;
-
-  const handleAnalyze = async () => {
     if (areSameStation(origin, destination)) {
       activeRequestRef.current?.abort();
       activeRequestRef.current = null;
       setIsLoading(false);
       return;
     }
- main
+    if (focusResults) shouldScrollResultsRef.current = true;
     activeRequestRef.current?.abort();
     const controller = new AbortController();
     activeRequestRef.current = controller;
@@ -103,7 +99,7 @@ export default function App() {
         useBackend,
         backendBaseUrl,
         signal: controller.signal,
-        rainMode,
+        weatherMode,
       });
       // A slower, older request must not overwrite the current result.
       if (controller.signal.aborted || request !== latestRequest.current) return;
@@ -137,7 +133,7 @@ export default function App() {
       activeRequestRef.current?.abort();
       activeRequestRef.current = null;
     };
-  }, [modeFilter, origin, destination, travelTime, bufferMinutes, rawAdvisoriesText, rainMode]);
+  }, [modeFilter, origin, destination, travelTime, bufferMinutes, rawAdvisoriesText, weatherMode]);
 
   const handleTestConnection = async () => {
     setConnectionStatus('checking');
@@ -245,8 +241,8 @@ export default function App() {
             isLoading={isLoading}
             onAnalyze={() => handleAnalyze(true)}
             resultsFocusTrigger={resultsFocusTrigger}
-            rainMode={rainMode}
-            setRainMode={setRainMode}
+            weatherMode={weatherMode}
+            setWeatherMode={setWeatherMode}
             onJumpView={(v) => setActiveView(v)}
             selectedTrip={selectedTrip}
             onSelectTrip={(trip) => { setSelectedTrip(trip); setTravelTime(trip.adjustedDeparture); }}
@@ -263,6 +259,7 @@ export default function App() {
             setDestination={setDestination}
             mapAlerts={analysisResult?.mapAlerts || []}
             timeShifts={analysisResult?.timeShifts || []}
+            weatherMode={weatherMode}
           />
         )}
         </section>

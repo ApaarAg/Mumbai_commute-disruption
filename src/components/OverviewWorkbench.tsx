@@ -17,7 +17,8 @@ import {
 } from 'lucide-react';
 import { SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK } from '../services/commuteAnalyzer';
 import { loadAllPresets, saveCustomPreset, deleteCustomPreset, type CommutePreset } from '../data/presets';
-import { AnalysisResult, CommuteModeFilter, ScheduleRow } from '../types/commute';
+import { AnalysisResult, CommuteModeFilter, ScheduleRow, WeatherMode } from '../types/commute';
+import { getWaterloggingHubInfo } from '../services/waterloggingRisk';
 import { TripPlannerPanel } from './TripPlannerPanel';
 import { formatCount } from '../utils/formatCount';
 
@@ -42,8 +43,8 @@ interface OverviewWorkbenchProps {
   onJumpView: (viewId: number) => void;
   selectedTrip: ScheduleRow | null;
   onSelectTrip: (trip: ScheduleRow) => void;
-  rainMode: boolean;
-  setRainMode: (enabled: boolean) => void;
+  weatherMode: WeatherMode;
+  setWeatherMode: (mode: WeatherMode) => void;
 }
 
 export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
@@ -67,9 +68,12 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   onJumpView,
   selectedTrip,
   onSelectTrip,
-  rainMode,
-  setRainMode,
+  weatherMode,
+  setWeatherMode,
 }) => {
+  const originHub = getWaterloggingHubInfo(origin, weatherMode);
+  const destinationHub = getWaterloggingHubInfo(destination, weatherMode);
+  const affectedHubs = [originHub, destinationHub].filter((hub): hub is NonNullable<typeof hub> => Boolean(hub));
   const [presets, setPresets] = useState<CommutePreset[]>(() => loadAllPresets());
   const [isSavingPreset, setIsSavingPreset] = useState(false);
   const [newPresetName, setNewPresetName] = useState('');
@@ -208,24 +212,59 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
       <section className="lg:col-span-4 space-y-6">
         <div className="text-xs font-black text-slate-700 uppercase tracking-wider mb-1">INTELLIGENT ADVISORY HUB</div>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={rainMode}
-          aria-describedby="rain-mode-help"
-          onClick={() => setRainMode(!rainMode)}
-          className={`w-full flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${rainMode ? 'bg-sky-50 border-sky-400' : 'bg-white border-[#E2E8F0]'}`}
-        >
-          <span>
-            <span className="block text-xs font-bold text-slate-900">Monsoon / Rain Mode</span>
-            <span id="rain-mode-help" className="block text-[11px] text-slate-600">
-              {rainMode ? 'Estimated waterlogging risk is included.' : 'Add waterlogging hotspot risk to the analysis.'}
-            </span>
-          </span>
-          <span aria-hidden="true" className={`text-[10px] font-black px-2 py-1 rounded-full ${rainMode ? 'bg-sky-700 text-white' : 'bg-slate-200 text-slate-700'}`}>
-            {rainMode ? 'ON' : 'OFF'}
-          </span>
-        </button>
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 shadow-sm space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <span className="block text-xs font-bold text-slate-900">Monsoon / Weather Mode</span>
+              <span id="rain-mode-help" className="block text-[11px] text-slate-600">
+                {weatherMode === 'normal'
+                  ? 'Dry-weather defaults (no waterlogging multiplier).'
+                  : weatherMode === 'light_rain'
+                    ? 'Light Rain: reduced station-specific delay multipliers.'
+                    : 'Heavy Rain / Waterlogging: full corridor delay multipliers.'}
+              </span>
+            </div>
+          </div>
+          <div role="radiogroup" aria-label="Monsoon weather mode" aria-describedby="rain-mode-help" className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
+            {([
+              { id: 'normal', label: 'Normal' },
+              { id: 'light_rain', label: 'Light Rain' },
+              { id: 'heavy_rain', label: 'Heavy Rain / Waterlogging' },
+            ] as const).map(option => {
+              const active = weatherMode === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setWeatherMode(option.id)}
+                  className={`px-2 py-1.5 rounded-lg text-[10px] font-bold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
+                    active ? 'bg-sky-700 text-white shadow-sm' : 'text-slate-700 hover:bg-white/80'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+          {affectedHubs.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {affectedHubs.map(hub => (
+                <span
+                  key={hub.station}
+                  title={hub.tooltip}
+                  tabIndex={0}
+                  aria-label={hub.tooltip}
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-300 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 cursor-help"
+                >
+                  <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
+                  <span>{hub.station}: Waterlogging Hub{hub.activeBufferMins > 0 ? ` (+${hub.activeBufferMins}m)` : ''}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
 
         <div className="bg-white backdrop-blur-md rounded-3xl p-5 border border-[#E2E8F0] shadow-xl relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-linear-to-r from-indigo-500 to-purple-600" />
@@ -325,16 +364,24 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
               {analysisResult.explanation}
             </p>
 
-            {rainMode && analysisResult.monsoon && (
+            {weatherMode !== 'normal' && analysisResult.monsoon && (
               <div role="status" className="text-xs text-sky-900 bg-sky-50 border border-sky-200 p-3 rounded-xl mb-3 space-y-1">
                 <p className="font-bold">
                   Recommended departure: {analysisResult.timeShifts.find(shift => shift.isBestWindow)?.departureTime}
+                  {' '}({analysisResult.monsoon.multiplier}x, +{analysisResult.monsoon.addedDelayMins}m buffer)
                 </p>
                 <ul>
                   {analysisResult.monsoon.hotspots.map(spot => (
-                    <li key={spot.id}>{spot.name}: {spot.severity} risk</li>
+                    <li key={spot.id} title={`${spot.name}: ${spot.severity} risk (${analysisResult.monsoon?.multiplier}x multiplier)`}>
+                      {spot.name}: {spot.severity} risk
+                    </li>
                   ))}
                 </ul>
+                {analysisResult.reroutes.length > 0 && (
+                  <p className="text-[11px] font-semibold text-sky-950 pt-0.5">
+                    Top ranked route: {analysisResult.reroutes[0].name} ({analysisResult.reroutes[0].travelTimeMins}m)
+                  </p>
+                )}
                 <p className="text-[10px]">Estimate from static hotspot data, not live rainfall or flood reports.</p>
               </div>
             )}

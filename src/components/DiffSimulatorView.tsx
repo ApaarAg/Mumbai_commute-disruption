@@ -240,29 +240,29 @@ export const DiffSimulatorView: React.FC<DiffSimulatorViewProps> = ({
 
       {/* COLUMN 3: SIDE-BY-SIDE REROUTE DIFF (col-span-3) */}
       <section className="lg:col-span-3 space-y-6">
-        <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider">SIDE-BY-SIDE REROUTE DIFF</h3>
+        <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider">RANKED ROUTE OPTIONS</h3>
 
-        <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-slate-200/80 shadow-xl space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="p-3.5 rounded-2xl bg-slate-50 border space-y-2 text-xs">
-              <span className="font-bold text-slate-900 block">Current Route (Central Slow)</span>
-              <p className="text-rose-600 font-bold text-[11px]">Blocked - X +15MFW</p>
-              <p className="text-rose-700 font-bold text-[11px]">Blocked Delay +25m</p>
-              <div className="w-full h-16 bg-rose-100 rounded-xl flex items-center justify-center font-mono text-xs text-rose-800 font-bold">
-                Blocked
+        <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-slate-200/80 shadow-xl space-y-3">
+          {analysisResult.reroutes.map((route, idx) => (
+            <div
+              key={route.name}
+              className={`p-3.5 rounded-2xl border space-y-1.5 text-xs ${
+                idx === 0 ? 'bg-sky-50/90 border-sky-300 ring-1 ring-sky-300' : 'bg-slate-50 border-slate-200'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-900">#{idx + 1} {route.name}</span>
+                <span className="font-mono font-bold text-slate-800">{route.travelTimeMins}m</span>
               </div>
-              <span className="text-[10px] text-slate-400 block">Central Fast ... 70m • 70m (+25m delay)</span>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-sky-50/80 border border-sky-200 space-y-2 text-xs">
-              <span className="font-bold text-sky-950 block">Reroute Suggestion (Fast + BEST)</span>
-              <p className="text-emerald-700 font-bold text-[11px]">Central Fast → Dadar</p>
-              <div className="w-full h-16 bg-sky-100 rounded-xl flex items-center justify-center font-mono text-xs text-sky-900 font-bold">
-                Central Fast
+              <div className="flex items-center justify-between text-[11px]">
+                <span className={`font-semibold ${route.delayMins > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                  {route.delayMins > 0 ? `+${route.delayMins}m delay` : 'No delay'}
+                </span>
+                <span className="text-slate-500">Exposure: {route.disruptionExposure}</span>
               </div>
-              <span className="text-[10px] text-slate-500 block">Central Fast ... BEST 3rd Ltn -15m</span>
+              <p className="text-[11px] text-slate-600 leading-snug">{route.tradeOff}</p>
             </div>
-          </div>
+          ))}
         </div>
       </section>
 
