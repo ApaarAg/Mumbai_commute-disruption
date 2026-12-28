@@ -1,87 +1,82 @@
-﻿# AURA Commute Intelligence
+<div align="center">
 
-### Mumbai Commute Disruption Analysis & Reroute Simulator
+<!-- Animated Gradient Wave Banner -->
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:090d16,45:1e1b4b,80:8B5CF6,100:67E8F9&height=210&section=header&text=AURA%20Commute%20Intelligence&fontSize=42&fontColor=ffffff&fontAlignY=38&desc=Mumbai%20Commute%20Disruption%20Analysis%20%26%20Reroute%20Simulator&descAlignY=60&descSize=18&animation=fadeIn" width="100%" alt="AURA Commute Intelligence Banner" />
 
-**Plan smarter. Navigate Mumbai with confidence.**
+<!-- Animated Typing Tagline -->
+<a href="https://auramumbaicommute.vercel.app/">
+  <img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=20&duration=3000&pause=1000&color=67E8F9&center=true&vCenter=true&width=680&lines=Plan+smarter.+Navigate+Mumbai+with+confidence.;Central+%E2%80%A2+Western+%E2%80%A2+Harbour+%E2%80%A2+Trans-Harbour+%E2%80%A2+BEST;Real-time+disruption+analysis+%26+smart+rerouting" alt="Typing SVG" />
+</a>
 
-AURA Commute Intelligence helps Mumbai commuters understand transit disruptions and make better journey decisions. It analyzes commute details, identifies relevant railway and BEST bus advisories, and presents useful route alternatives, time adjustments, and commute summaries.
+<br />
 
-\<p align="center">   \<a href="[https://auramumbaicommute.vercel.app/](https://auramumbaicommute.vercel.app/)">     \<strong>🚀 Explore Live Demo\</strong>   \</a>   \&nbsp; · \&nbsp;   \<a href="#getting-started">Get Started\</a>   \&nbsp; · \&nbsp;   \<a href="CONTRIBUTING.md">Contribute\</a> \</p>
+<p align="center">
+  <a href="https://auramumbaicommute.vercel.app/">
+    <img src="https://img.shields.io/badge/Live_Demo-auramumbaicommute.vercel.app-8B5CF6?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" />
+  </a>
+  <a href="https://github.com/CoderSoham345/Mumbai_commute-disruption/stargazers">
+    <img src="https://img.shields.io/github/stars/CoderSoham345/Mumbai_commute-disruption?style=for-the-badge&color=C084FC&logo=github" alt="GitHub Stars" />
+  </a>
+  <a href="https://github.com/CoderSoham345/Mumbai_commute-disruption/network/members">
+    <img src="https://img.shields.io/github/forks/CoderSoham345/Mumbai_commute-disruption?style=for-the-badge&color=EC4899&logo=github" alt="GitHub Forks" />
+  </a>
+  <a href="https://github.com/CoderSoham345/Mumbai_commute-disruption/issues">
+    <img src="https://img.shields.io/github/issues/CoderSoham345/Mumbai_commute-disruption?style=for-the-badge&color=A5B4FC" alt="Open Issues" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="#-overview">Overview</a> •
+  <a href="#-key-features">Features</a> •
+  <a href="#-how-it-works">How It Works</a> •
+  <a href="#-getting-started">Getting Started</a> •
+  <a href="#-environment-configuration--api-reference">API</a> •
+  <a href="#-contributors">Contributors</a> •
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+</div>
 
 ---
 
-## Table of Contents
+## ✨ Overview
 
-- [Overview](#overview)
-- [Key Features](#key-features)
-- [Application Preview](#application-preview)
-- [How It Works](#how-it-works)
-- [Supported Transit Corridors](#supported-transit-corridors)
-- [Technology Stack](#technology-stack)
-- [Getting Started](#getting-started)
-- [Environment Configuration](#environment-configuration)
-- [API Reference](#api-reference)
-- [Project Structure](#project-structure)
-- [Testing](#testing)
-- [Contributing](#contributing)
-- [Acknowledgements](#acknowledgements)
+Navigating Mumbai's public transport network can be challenging when railway disruptions, mega-blocks, service changes, and bus connectivity affect everyday journeys.
+
+**AURA (Commute Intelligence)** brings Mumbai suburban railway corridors (**Central**, **Western**, **Harbour**, **Trans-Harbour**) and **BEST feeder-bus** information together into one calm, actionable workspace. Enter your origin, destination, departure time, and travel preferences—AURA validates your input, filters unrelated noise, evaluates matching advisories, and presents practical reroutes, time adjustments, WhatsApp summaries, and `.ics` calendar exports.
+
+> **Project Goals**
+> - Make transit disruption information clear and immediately actionable.
+> - Cut through alert fatigue with corridor- and commute-specific filtering.
+> - Present realistic alternate routes and departure-time windows.
+> - Make commute plans effortless to share and save to calendars.
 
 ---
 
-## Overview
+## 🚀 Key Features
 
-Navigating Mumbai's public transport network can be challenging when railway disruptions, service changes, and bus connectivity affect everyday journeys.
+| Feature | Description |
+| :--- | :--- |
+| **Commute Analysis** | Analyze journeys using origin, destination, and departure time. |
+| **Time Validation** | Validate departure times using the `HH:MM AM/PM` format. |
+| **Transit Matching** | Match relevant transit information directly to your selected commute. |
+| **Railway Corridors** | Filter advisories across Central, Western, Harbour, and Trans-Harbour lines. |
+| **BEST Feeder Routes** | Incorporate relevant BEST bus connectivity options into journeys. |
+| **Disruption Filtering** | Surface matching alerts while filtering out unrelated noise. |
+| **Reroute Suggestions** | Compare practical alternate commute paths when blocks occur. |
+| **Time Adjustments** | Explore alternative departure-time windows and buffer ranges. |
+| **Commute Presets** | One-click built-in scenarios: *Sunday Mega-Block Test*, *Morning Rush Peak*, *BEST Feeder Commute*. |
+| **WhatsApp Summaries** | Generate crisp, shareable plain-text commute briefs. |
+| **Calendar Export** | Download `.ics` calendar files with a built-in 15-minute reminder. |
+| **Transit Map** | Explore corridors and disruptions through interactive map views. |
 
-**AURA (Commute Intelligence)** is designed to make commute planning more informed by bringing relevant transit information together in one place.
+### 📸 Application Preview
 
-Users can provide their origin, destination, departure time, and travel preferences. AURA validates the input, analyzes relevant transit information, and generates a structured commute analysis.
+Explore the interface and screen collection inside [`public/assets/aistudio/`](public/assets/aistudio/).
 
-The project supports Mumbai suburban railway corridors and BEST feeder-bus information, helping commuters understand potential disruptions and explore alternative travel options.
+---
 
-**Project Goals**
-
-- Make transit disruption information easier to understand.
-- Help commuters identify relevant alerts for their journeys.
-- Present alternative commute and departure-time options.
-- Reduce information overload through filtered advisories.
-- Make commute results easier to share and save.
-
-## Key Features
-
-| Feature              | Description                                                               |
-| -------------------- | ------------------------------------------------------------------------- |
-| Commute Analysis     | Analyze journeys using origin, destination, and departure time.           |
-| Time Validation      | Validate departure times using the `HH:MM AM/PM` format.                  |
-| Transit Matching     | Match relevant transit information with the selected commute.             |
-| Railway Corridors    | Filter information across supported Mumbai railway corridors.             |
-| BEST Feeder Routes   | Include relevant BEST bus connectivity information.                       |
-| Disruption Filtering | Identify relevant alerts and filter unrelated information.                |
-| Reroute Suggestions  | Present alternative commute options.                                      |
-| Time Adjustments     | Explore alternative departure-time windows.                               |
-| Commute Presets      | Try predefined commute scenarios.                                         |
-| WhatsApp Summaries   | Generate convenient, shareable commute summaries.                         |
-| Calendar Export      | Export commute schedules as `.ics` calendar files with a 15-minute alert. |
-| Transit Map          | Explore commute information through map-based interfaces.                 |
-
-### Built-in Commute Presets
-
-AURA includes predefined scenarios to help users explore different commute situations:
-
-- **Sunday Mega-Block Test**
-- **Morning Rush Peak**
-- **BEST Feeder Commute**
-
-## Application Preview
-
-Explore the application interface and its different screens through the repository's screenshot collection.
-
-[**View All Application Screenshots**](public/assets/aistudio/)
-
-The screenshots are maintained in `public/assets/aistudio/`.
-
-## How It Works
-
-AURA follows a structured commute-analysis workflow:
+## ⚙️ How It Works
 
 ```mermaid
 flowchart TD
@@ -94,198 +89,83 @@ flowchart TD
     G --> H["Analyze Commute Options"]
     H --> I["Generate Commute Results"]
     I --> J["Share or Export Itinerary"]
-```
 
-### Analysis Process
+    Input — Enter origin, destination, departure time, and optional travel preferences.
 
-1. **Input:** The user enters the origin, destination, departure time, and optional commute preferences.
-2. **Validation:** The application validates the supplied details and time format.
-3. **Transit Matching:** Relevant railway and BEST transit information is identified.
-4. **Disruption Analysis:** Matching advisories are evaluated while unrelated information is filtered.
-5. **Alternative Options:** The application generates relevant reroute and departure-time options.
-6. **Results:** The commute analysis is presented with sharing and calendar-export capabilities.
+Validation — Check required stations, buffer range, mode, and HH:MM AM/PM time format.
 
-## Supported Transit Corridors
+Transit Matching — Identify the relevant railway corridors and BEST feeder options.
 
-AURA supports information across the following Mumbai suburban railway corridors:
+Disruption Analysis — Evaluate matching advisories and filter out unrelated alerts.
 
-- Central Line
-- Western Line
-- Harbour Line
-- Trans-Harbour Line
+Alternative Options — Generate alternate reroute and departure-time recommendations.
 
-BEST feeder-bus information is also incorporated into the commute experience.
+Share & Export — Copy a WhatsApp-ready summary or export an .ics calendar invite.
 
-## Technology Stack
+🛠️ Technology Stack
+Layer	Technologies
+Frontend	React 19, TypeScript, Vite, Tailwind CSS 4, Lucide React, Motion
+Backend	Express.js, Node.js, Google GenAI SDK
+Deployment	Vercel
+💻 Getting Started
+Prerequisites
+Node.js 20.19+ or 22.12+ (includes npm)
 
-The project uses a modern TypeScript-based web stack.
+Git
 
-| Technology       | Purpose                              |
-| ---------------- | ------------------------------------ |
-| React 19         | Frontend user interface              |
-| TypeScript       | Type-safe application development    |
-| Vite             | Development server and build tooling |
-| Tailwind CSS 4   | Utility-first styling                |
-| Express.js       | Backend API server                   |
-| Google GenAI SDK | AI integration dependency            |
-| Lucide React     | Interface icons                      |
-| Motion           | UI animations                        |
-| Node.js          | JavaScript runtime                   |
+Bash
+# 1. Clone the repository
+git clone [https://github.com/CoderSoham345/Mumbai_commute-disruption.git](https://github.com/CoderSoham345/Mumbai_commute-disruption.git)
 
-## Getting Started
-
-Follow these instructions to run AURA locally.
-
-### Prerequisites
-
-Make sure you have installed:
-
-- [Node.js](https://nodejs.org/) — Version 20.19+ or 22.12+.
-- npm — Included with Node.js.
-- [Git](https://git-scm.com/) — For cloning and version control.
-
-Verify your installations:
-
-```bash
-node -v
-npm -v
-git --version
-```
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/CoderSoham345/Mumbai_commute-disruption.git
-```
-
-### 2. Navigate to the Project
-
-```bash
+# 2. Enter the project folder
 cd Mumbai_commute-disruption
-```
 
-### 3. Install Dependencies
-
-```bash
+# 3. Install dependencies
 npm install
-```
 
-### 4. Configure Environment Variables
+# 4. Configure environment variables
+cp .env.example .env          # macOS / Linux
+# Copy-Item .env.example .env # Windows PowerShell
 
-Create a local `.env` file using the provided example:
-
-```bash
-cp .env.example .env
-```
-
-On Windows PowerShell, use:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Update the values in `.env` according to the services you intend to use.
-
-See [Environment Configuration](#environment-configuration) for details.
-
-### 5. Start the Development Server
-
-```bash
+# 5. Start the development server (http://localhost:3000)
 npm run dev
-```
 
-Open the local development address:
-
-```text
-http://localhost:3000
-```
-
-The application runs with the Express server and Vite development middleware.
-
-### 6. Create a Production Build
-
-```bash
+# 6. Build for production (outputs to dist/)
 npm run build
-```
-
-The production frontend build is generated in the `dist/` directory.
-
-## Environment Configuration
-
-AURA provides an `.env.example` file containing the supported environment variables.
-
-| Variable                    | Description                                           |
-| --------------------------- | ----------------------------------------------------- |
-| `KV_REST_API_URL`           | Upstash Redis REST endpoint                           |
-| `KV_REST_API_TOKEN`         | Upstash Redis authentication token                    |
-| `CRON_SECRET`               | Secret used for cron and manual ingest authorization  |
-| `TRANSIT_FEED_URLS`         | Comma-separated upstream transit advisory feed URLs   |
-| `CACHE_TTL_SECONDS`         | Cache time-to-live in seconds                         |
-| `RATE_LIMIT_MAX_REQUESTS`   | Maximum requests allowed within the rate-limit window |
-| `RATE_LIMIT_WINDOW_SECONDS` | Rate-limit window duration in seconds                 |
-
-### Example Configuration
-
-```env
-KV_REST_API_URL=https://your-instance.upstash.io
+🔧 Environment Configuration & API Reference
+Variable	Description
+KV_REST_API_URL	Upstash Redis REST endpoint
+KV_REST_API_TOKEN	Upstash Redis authentication token
+CRON_SECRET	Secret used for cron and manual ingest authorization
+TRANSIT_FEED_URLS	Comma-separated upstream transit advisory feed URLs
+CACHE_TTL_SECONDS	Cache time-to-live in seconds
+RATE_LIMIT_MAX_REQUESTS	Maximum requests allowed within the rate-limit window
+RATE_LIMIT_WINDOW_SECONDS	Rate-limit window duration in seconds
+Code snippet
+KV_REST_API_URL=[https://your-instance.upstash.io](https://your-instance.upstash.io)
 KV_REST_API_TOKEN=your_upstash_rest_token
-
 CRON_SECRET=replace_with_a_strong_random_secret
-
-TRANSIT_FEED_URLS=https://example.com/feed1,https://example.com/feed2
-
+TRANSIT_FEED_URLS=[https://example.com/feed1,https://example.com/feed2](https://example.com/feed1,https://example.com/feed2)
 CACHE_TTL_SECONDS=600
 RATE_LIMIT_MAX_REQUESTS=60
 RATE_LIMIT_WINDOW_SECONDS=60
-```
+Never commit your actual .env file or expose API keys, tokens, or credentials.
 
-**Important:**
+1. Health Check — GET /api/health
+JSON
 
-- Use `.env.example` as the source of truth for environment configuration.
-- Replace placeholder values with valid credentials where required.
-- Never commit your actual `.env` file.
-- Never expose API keys, tokens, or other sensitive credentials.
+Tree
 
-## API Reference
-
-AURA exposes API endpoints through its Express server.
-
-### 1. Health Check
-
-Checks whether the API service is available.
-
-| Property | Value         |
-| -------- | ------------- |
-| Method   | `GET`         |
-| Endpoint | `/api/health` |
-
-**Example:**
-
-```http
-GET /api/health
-```
-
-**Response:**
-
-```json
+Code
 {
   "status": "healthy"
 }
-```
+2. Commute Analysis — POST /api/analyze
+JSON
 
-### 2. Commute Analysis
+Tree
 
-Analyzes the supplied commute details and returns the commute analysis.
-
-| Property     | Value              |
-| ------------ | ------------------ |
-| Method       | `POST`             |
-| Endpoint     | `/api/analyze`     |
-| Content-Type | `application/json` |
-
-**Example Request:**
-
-```json
+Code
 {
   "origin": "Dadar",
   "destination": "Andheri",
@@ -295,108 +175,97 @@ Analyzes the supplied commute details and returns the commute analysis.
   "advisories_text": "",
   "tone": "casual"
 }
-```
+Parameter	Description
+origin	Starting location (required)
+destination	Destination (required)
+departure_time	Departure time in HH:MM AM/PM format (required)
+buffer_minutes	Optional buffer between 0 and 240 minutes (default: 30)
+mode	Transport filter: All, Train, or BEST
+advisories_text	Optional advisory text
+tone	Response tone: casual or formal
+Directory tree
 
-**Request Parameters:**
+Tree
 
-| Parameter         | Description                                               |
-| ----------------- | --------------------------------------------------------- |
-| `origin`          | Starting location (required)                              |
-| `destination`     | Destination (required)                                    |
-| `departure_time`  | Departure time in `HH:MM AM/PM` format (required)         |
-| `buffer_minutes`  | Optional buffer between 0 and 240 minutes; defaults to 30 |
-| `mode`            | Optional transport filter: `All`, `Train`, or `BEST`      |
-| `advisories_text` | Optional advisory text                                    |
-| `tone`            | Response tone: `casual` or `formal`                       |
+Code
 
-**Validation:**
-
-The API validates required locations, departure-time formatting, buffer limits, transport mode, and advisory input before processing the request.
-
-## Project Structure
-
-The repository is organized into separate areas for application code, API functionality, documentation, assets, and tests.
-
-```text
 Mumbai_commute-disruption/
-│
-├── .github/
-│   └── workflows/          # GitHub Actions workflows
-│
-├── api/                    # API-related modules
-│
-├── docs/                   # Project documentation and assets
-│
-├── public/
-│   └── assets/
-│       └── aistudio/       # Application preview images
-│
-├── src/                    # Frontend application source
-│
-├── tests/                  # Automated tests
-│
-├── .env.example            # Environment variable template
-├── .gitignore              # Git ignored files
-├── CONTRIBUTING.md         # Contribution guidelines
-├── index.html              # Application HTML entry point
-├── metadata.json           # Application metadata
-├── package.json            # Dependencies and npm scripts
-├── package-lock.json       # Dependency lockfile
-├── server.ts               # Express and Vite server
-├── tsconfig.json           # TypeScript configuration
-├── vercel.json             # Vercel deployment configuration
-└── vite.config.ts          # Vite configuration
-```
 
-## Testing
+Copy path
 
-Run the available project checks before submitting changes.
+.github/workflows/
+GitHub Actions workflows
 
-### Run Tests
+Copy path
 
-```bash
-npm test
-```
+api/
+Serverless / API modules
 
-### Run TypeScript Checks
+Copy path
 
-```bash
-npm run lint
-```
+docs/
+Documentation & banner assets
 
-### Verify Production Build
+Copy path
 
-```bash
-npm run build
-```
+public/assets/aistudio/
+Application preview screenshots
 
-Make sure your changes do not introduce new errors and that existing functionality continues to work.
+Copy path
 
-## Contributing
+src/
+Frontend application source
 
-Contributions, bug reports, and feature suggestions are welcome!
+Copy path
 
-If you would like to contribute:
+tests/
+Automated test suites
 
-1. Read the project's contribution guidelines.
-2. Check existing issues before starting work.
-3. Get an issue assigned or discuss your proposed changes with the maintainers.
-4. Fork the repository and create a dedicated branch.
-5. Make your changes and run the relevant checks.
-6. Submit a pull request with a clear description.
+Copy path
 
-For detailed instructions, branch naming conventions, commit message guidelines, and the pull request checklist, see [**CONTRIBUTING.md**](CONTRIBUTING.md).
+.env.example
+Environment variable template
 
-## Acknowledgements
+Copy path
 
-Thank you to everyone who contributes to improving AURA Commute Intelligence.
+CONTRIBUTING.md
+Contribution guidelines
 
-Whether you report an issue, suggest an improvement, improve documentation, or contribute code, every effort helps make the project better.
+Copy path
 
----
+server.ts
+Express & Vite server
 
-\<p align="center">
-&#x20; \<strong>AURA Commute Intelligence\</strong>
-&#x20; \<br />
-&#x20; Making Mumbai commutes more informed, one journey at a time.
-\</p>
+Copy path
+
+vercel.json
+Vercel deployment configuration
+
+Copy path
+
+vite.config.ts
+Vite configuration
+
+Copy path
+🧪 Testing & Checks
+Run all checks locally before opening a pull request:
+
+Bash
+npm test       # Automated tests
+npm run lint   # TypeScript checks
+npm run build  # Production build verification
+
+
+👥 Contributors
+
+Thank you to everyone who has contributed to improving AURA Commute Intelligence.
+
+Want to contribute? Check out CONTRIBUTING.md and pick an open issue!
+
+Read the contribution guidelines and pick an open issue.
+
+Fork the repo and create a dedicated feature/fix branch.
+
+Run npm test, npm run lint, and npm run build.
+
+Submit a pull request with a clear summary.
