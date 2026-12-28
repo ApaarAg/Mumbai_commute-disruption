@@ -21,44 +21,7 @@ import { TransitMapView } from './components/TransitMapView';
 import { SchedulesView } from './components/SchedulesView';
 import { DiffSimulatorView } from './components/DiffSimulatorView';
 import { StatusPingView } from './components/StatusPingView';
-import { XCircle } from 'lucide-react';
-
-class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error?: Error }> {
-  constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error };
-  }
-  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error("AURA Error Boundary caught an error:", error, errorInfo);
-  }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="max-w-md mx-auto mt-20 p-8 bg-white rounded-3xl border border-rose-200 shadow-2xl text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
-            <XCircle className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-bold text-slate-900">Something went wrong in the AURA planner</h3>
-          <p className="text-xs text-slate-500">{this.state.error?.message || 'An unexpected rendering or calculation error occurred.'}</p>
-          <button
-            onClick={() => {
-              this.setState({ hasError: false, error: undefined });
-              localStorage.clear();
-              window.location.reload();
-            }}
-            className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition-all"
-          >
-            Reset Planner & Reload
-          </button>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 export default function App() {
   const [activeView, setActiveView] = useState<number>(1);
@@ -77,7 +40,7 @@ export default function App() {
   const [modeFilter, setModeFilter] = useState<CommuteModeFilter>('All');
   const [rawAdvisoriesText, setRawAdvisoriesText] = useState(SUNDAY_MEGA_BLOCK_PACK);
 
-  const [useBackend, setUseBackend] = useState(false); // Default to client-first resilient architecture
+  const [useBackend, setUseBackend] = useState(false);
   const [backendBaseUrl, setBackendBaseUrl] = useState('');
   const [showApiSettings, setShowApiSettings] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'idle' | 'checking' | 'connected' | 'offline'>('idle');
@@ -187,78 +150,79 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] antialiased font-sans pb-24">
-      {/* Top Navigation Ribbon */}
-      <Navbar
-        activeView={activeView}
-        setActiveView={setActiveView}
-        analysisResult={analysisResult}
-        origin={origin}
-        destination={destination}
-        travelTime={travelTime}
-        onOpenSettings={() => setShowApiSettings(true)}
-      />
-
-      {useBackend && (
-        <HealthBanner
-          isOffline={health.isOffline}
-          isRetrying={health.isRetrying}
-          lastError={health.lastError}
-          onRetry={() => {
-            void health.retry();
-          }}
+    <ErrorBoundary>
+      <div className="min-h-screen bg-[#0b0f19] text-slate-100 antialiased font-sans pb-24 selection:bg-indigo-500 selection:text-white">
+        {/* Top Navigation Ribbon */}
+        <Navbar
+          activeView={activeView}
+          setActiveView={setActiveView}
+          analysisResult={analysisResult}
+          origin={origin}
+          destination={destination}
+          travelTime={travelTime}
+          weatherMode={weatherMode}
+          onOpenSettings={() => setShowApiSettings(true)}
         />
-      )}
 
-      {/* API Settings Modal */}
-      {showApiSettings && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 p-6 rounded-3xl max-w-md w-full border border-slate-200 shadow-2xl space-y-4">
-            <h3 className="text-base font-bold text-slate-900">Configure Backend API</h3>
-            <p className="text-xs text-slate-500">Connect to your FastAPI or Node backend endpoint for real-time diff analysis (optional; client-first mode is fully active by default).</p>
-            
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700">Backend URL:</label>
-              <input
-                type="text"
-                value={backendBaseUrl}
-                onChange={(e) => setBackendBaseUrl(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-mono focus:outline-none"
-              />
-            </div>
+        {useBackend && (
+          <HealthBanner
+            isOffline={health.isOffline}
+            isRetrying={health.isRetrying}
+            lastError={health.lastError}
+            onRetry={() => {
+              void health.retry();
+            }}
+          />
+        )}
 
-            <div className="flex items-center space-x-2">
-              <input
-                type="checkbox"
-                checked={useBackend}
-                onChange={(e) => setUseBackend(e.target.checked)}
-                className="rounded text-blue-600 w-4 h-4"
-              />
-              <span className="text-xs text-slate-700">Enable Optional Backend API Integration</span>
-            </div>
+        {/* API Settings Modal */}
+        {showApiSettings && (
+          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="bg-[#111827] text-slate-100 p-6 rounded-3xl max-w-md w-full border border-slate-800 shadow-2xl space-y-4">
+              <h3 className="text-base font-bold text-white">Configure Backend API</h3>
+              <p className="text-xs text-slate-400">Connect to your FastAPI or Node backend endpoint for real-time diff analysis (optional; 100% client-first mode is fully active).</p>
+              
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-300">Backend URL:</label>
+                <input
+                  type="text"
+                  value={backendBaseUrl}
+                  onChange={(e) => setBackendBaseUrl(e.target.value)}
+                  className="w-full bg-[#0b0f19] border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
 
-            <div className="pt-2 flex items-center justify-between">
-              <button
-                onClick={handleTestConnection}
-                className="px-4 py-2 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl text-xs font-bold"
-              >
-                Test Connection ({connectionStatus})
-              </button>
-              <button
-                onClick={() => setShowApiSettings(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold"
-              >
-                Close
-              </button>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  checked={useBackend}
+                  onChange={(e) => setUseBackend(e.target.checked)}
+                  className="rounded bg-slate-800 border-slate-700 text-indigo-600 w-4 h-4"
+                />
+                <span className="text-xs text-slate-300">Enable Optional Backend API Integration</span>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between">
+                <button
+                  onClick={handleTestConnection}
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md"
+                >
+                  Test Connection ({connectionStatus})
+                </button>
+                <button
+                  onClick={() => setShowApiSettings(false)}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
 
-      {/* Main View Container with Error Boundary */}
-      <ErrorBoundary>
+        {/* Main View Container */}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
           <section id="workspace-panel-1" role="tabpanel" aria-labelledby="workspace-tab-1" tabIndex={0} hidden={activeView !== 1}>
           {activeView === 1 && (
@@ -340,7 +304,7 @@ export default function App() {
           )}
           </section>
         </main>
-      </ErrorBoundary>
-    </div>
+      </div>
+    </ErrorBoundary>
   );
 }
