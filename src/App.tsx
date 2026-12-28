@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -33,6 +33,8 @@ export default function App() {
   useRouteQuerySync(origin, destination, travelTime);
   const [rainMode, setRainMode] = useState(false);
   const latestRequest = useRef(0);
+  const shouldScrollResultsRef = useRef(false);
+  const [resultsFocusTrigger, setResultsFocusTrigger] = useState(0);
   const [bufferMinutes, setBufferMinutes] = useState<number>(30);
   const [modeFilter, setModeFilter] = useState<CommuteModeFilter>('All');
   const [rawAdvisoriesText, setRawAdvisoriesText] = useState(SUNDAY_MEGA_BLOCK_PACK);
@@ -72,6 +74,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onWorkspaceKeyDown);
   }, [origin, destination]);
 
+ fix/75-results-scroll-focus
+  const handleAnalyze = async (focusResults = false) => {
+    if (focusResults) shouldScrollResultsRef.current = true;
+
   const handleAnalyze = async () => {
     if (areSameStation(origin, destination)) {
       activeRequestRef.current?.abort();
@@ -79,6 +85,7 @@ export default function App() {
       setIsLoading(false);
       return;
     }
+ main
     activeRequestRef.current?.abort();
     const controller = new AbortController();
     activeRequestRef.current = controller;
@@ -101,6 +108,10 @@ export default function App() {
       // A slower, older request must not overwrite the current result.
       if (controller.signal.aborted || request !== latestRequest.current) return;
       setAnalysisResult(res);
+      if (shouldScrollResultsRef.current) {
+        shouldScrollResultsRef.current = false;
+        setResultsFocusTrigger((n) => n + 1);
+      }
       if (res.timeShifts.length > 0) {
         const best = res.timeShifts.find(t => t.isBestWindow) || res.timeShifts[0];
         setSelectedTimeShift(best);
@@ -109,7 +120,8 @@ export default function App() {
         setSelectedTrip(res.schedules[0]);
       }
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || request !== latestRequest.current) return;
+      shouldScrollResultsRef.current = false;
       console.error(err);
     } finally {
       if (activeRequestRef.current === controller) {
@@ -231,7 +243,8 @@ export default function App() {
             setRawAdvisoriesText={setRawAdvisoriesText}
             analysisResult={analysisResult}
             isLoading={isLoading}
-            onAnalyze={handleAnalyze}
+            onAnalyze={() => handleAnalyze(true)}
+            resultsFocusTrigger={resultsFocusTrigger}
             rainMode={rainMode}
             setRainMode={setRainMode}
             onJumpView={(v) => setActiveView(v)}
