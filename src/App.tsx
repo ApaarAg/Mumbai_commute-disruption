@@ -149,8 +149,21 @@ export default function App() {
     setActiveView(5);
   };
 
+  const handleResetPlanner = () => {
+    setOrigin('Bhandup');
+    setDestination('CSMT');
+    setTravelTime('12:30 PM');
+    setBufferMinutes(30);
+    setModeFilter('All');
+    setRawAdvisoriesText(SUNDAY_MEGA_BLOCK_PACK);
+    setWeatherMode('normal');
+    setSelectedTimeShift(null);
+    setSelectedTrip(null);
+    setActiveView(1);
+    setAnnouncement('Planner reset to default Route Workbench.');
+  };
+
   return (
-    <ErrorBoundary>
       <div className="min-h-screen bg-[#0b0f19] text-slate-100 antialiased font-sans pb-24 selection:bg-indigo-500 selection:text-white">
         {/* Top Navigation Ribbon */}
         <Navbar
@@ -224,6 +237,7 @@ export default function App() {
 
         {/* Main View Container */}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+          <ErrorBoundary resetKey={activeView} onReset={handleResetPlanner}>
           <section id="workspace-panel-1" role="tabpanel" aria-labelledby="workspace-tab-1" tabIndex={0} hidden={activeView !== 1}>
           {activeView === 1 && (
             <OverviewWorkbench
@@ -303,8 +317,8 @@ export default function App() {
             />
           )}
           </section>
+          </ErrorBoundary>
         </main>
       </div>
-    </ErrorBoundary>
   );
 }
