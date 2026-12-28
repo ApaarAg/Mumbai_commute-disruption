@@ -412,8 +412,10 @@ export interface ShareSummaryInput {
 }
 
 export function formatWhatsAppSummary(input: ShareSummaryInput): string {
-  const reason = (input.disruptionReason || 'No relevant disruption found for this trip.')
-    .replace(/\s+/g, ' ').trim().slice(0, 180);
+  const text = (input.disruptionReason || 'No relevant disruption found for this trip.')
+    .replace(/\s+/g, ' ').trim();
+  const characters = Array.from(text);
+  const reason = characters.length > 180 ? `${characters.slice(0, 179).join('').trimEnd()}…` : text;
   return [
     `🚆 Commute alert: ${input.origin} → ${input.destination}`,
     `🕒 Selected departure: ${input.departureTime}`,
