@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Train, Settings2, User, Share2, Check } from 'lucide-react';
-import { AnalysisResult } from '../types/commute';
+import { AnalysisResult, WeatherMode } from '../types/commute';
 import { nextWorkspaceTab } from '../utils/workspaceAccessibility';
-import { copyTextToClipboard } from '../utils/clipboard';
+import { COPY_ERROR_MESSAGE, copyTextToClipboard } from '../utils/clipboard';
+import { buildRouteShareUrl } from '../hooks/useRouteQuerySync';
 
 interface NavbarProps {
   activeView: number;
@@ -16,7 +17,7 @@ interface NavbarProps {
   origin: string;
   destination: string;
   travelTime: string;
-  weatherMode: string;
+  weatherMode: WeatherMode;
   onOpenSettings: () => void;
 }
 
@@ -31,6 +32,18 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenSettings,
 }) => {
   const [shareCopied, setShareCopied] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+  const toastTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (toastTimeoutRef.current !== null) window.clearTimeout(toastTimeoutRef.current);
+  }, []);
+
+  const showToast = (message: string) => {
+    setToastMessage(message);
+    if (toastTimeoutRef.current !== null) window.clearTimeout(toastTimeoutRef.current);
+    toastTimeoutRef.current = window.setTimeout(() => setToastMessage(''), 3000);
+  };
 
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, current: number) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -50,17 +63,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   const handleExportShare = async () => {
-    const params = new URLSearchParams({
-      origin,
-      dest: destination,
-      time: travelTime,
-      weather: weatherMode,
-    });
-    const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+    const url = buildRouteShareUrl(origin, destination, travelTime, weatherMode);
     const res = await copyTextToClipboard(url);
     if (res.ok) {
       setShareCopied(true);
+      showToast('Route link copied!');
       window.setTimeout(() => setShareCopied(false), 2500);
+    } else {
+      setShareCopied(false);
+      showToast(COPY_ERROR_MESSAGE);
     }
   };
 
@@ -69,6 +80,11 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="sticky top-0 z-50 bg-[#111827]/90 backdrop-blur-xl border-b border-slate-800/80 text-slate-100 shadow-2xl">
+      {toastMessage && (
+        <div role="status" aria-live="polite" className="fixed top-4 right-4 z-[60] rounded-xl border border-emerald-500/40 bg-emerald-950 px-4 py-3 text-sm font-semibold text-emerald-200 shadow-xl">
+          {toastMessage}
+        </div>
+      )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Branding */}
         <div className="flex items-center space-x-3">

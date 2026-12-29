@@ -31,8 +31,8 @@ export default function App() {
   const [destination, setDestination] = useState(initialRoute.destination);
   const [announcement, setAnnouncement] = useState('');
   const [travelTime, setTravelTime] = useState(initialRoute.travelTime);
-  useRouteQuerySync(origin, destination, travelTime);
-  const [weatherMode, setWeatherMode] = useState<WeatherMode>('normal');
+  const [weatherMode, setWeatherMode] = useState<WeatherMode>(initialRoute.weatherMode);
+  useRouteQuerySync(origin, destination, travelTime, weatherMode);
   const latestRequest = useRef(0);
   const shouldScrollResultsRef = useRef(false);
   const [resultsFocusTrigger, setResultsFocusTrigger] = useState(0);
