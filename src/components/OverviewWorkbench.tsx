@@ -42,6 +42,8 @@ interface OverviewWorkbenchProps {
   onJumpView: (viewId: number) => void;
   selectedTrip: ScheduleRow | null;
   onSelectTrip: (trip: ScheduleRow) => void;
+  requestedStep?: { step: number; nonce: number } | null;
+  onStepRequestHandled?: () => void;
   weatherMode: WeatherMode;
   setWeatherMode: (mode: WeatherMode) => void;
 }
@@ -67,6 +69,8 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   onJumpView,
   selectedTrip,
   onSelectTrip,
+  requestedStep = null,
+  onStepRequestHandled,
   weatherMode,
   setWeatherMode,
 }) => {
@@ -233,6 +237,8 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
           schedules={analysisResult?.schedules || []}
           selectedTrip={selectedTrip}
           onSelectTrip={onSelectTrip}
+          requestedStep={requestedStep}
+          onStepRequestHandled={onStepRequestHandled}
           onLockPlan={() => onAnalyze()}
         />
       </section>

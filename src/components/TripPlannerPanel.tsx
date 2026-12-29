@@ -44,6 +44,8 @@ interface TripPlannerPanelProps {
   schedules: ScheduleRow[];
   selectedTrip: ScheduleRow | null;
   onSelectTrip: (trip: ScheduleRow) => void;
+  requestedStep?: { step: number; nonce: number } | null;
+  onStepRequestHandled?: () => void;
   onLockPlan: () => void;
 }
 
@@ -62,6 +64,8 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
   schedules,
   selectedTrip,
   onSelectTrip,
+  requestedStep = null,
+  onStepRequestHandled,
   onLockPlan,
 }) => {
   const [plannerStep, setPlannerStep] = useState<number>(1);
@@ -70,6 +74,14 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
   const [copyErrorTripId, setCopyErrorTripId] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const isMountedRef = useRef(true);
+  const lastHandledStepNonceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!requestedStep || requestedStep.nonce === lastHandledStepNonceRef.current) return;
+    lastHandledStepNonceRef.current = requestedStep.nonce;
+    setPlannerStep(requestedStep.step);
+    onStepRequestHandled?.();
+  }, [requestedStep, onStepRequestHandled]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -489,6 +501,17 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
             <p className="text-xs text-slate-300 max-w-md mx-auto">
               Your active trip (<strong className="text-white">{origin} → {destination} at {travelTime}</strong>) has been synchronized across the Interactive Map, Live Schedules, and Disruption Diff Simulator.
             </p>
+            {selectedTrip && (
+              <div className="max-w-md mx-auto p-3 rounded-2xl bg-[#0b0f19] border border-slate-800 text-xs flex items-center justify-between gap-2 text-left">
+                <div>
+                  <span className="font-bold text-white block">{selectedTrip.lineOrRoute}</span>
+                  <span className="text-[11px] text-slate-400">{selectedTrip.platformOrFrequency} · {selectedTrip.statusNote}</span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-indigo-950/80 text-indigo-300 border border-indigo-800 text-[10px] font-black shrink-0">
+                  {selectedTrip.status}
+                </span>
+              </div>
+            )}
 
             <div className="pt-4 flex items-center justify-center space-x-3">
               <button
