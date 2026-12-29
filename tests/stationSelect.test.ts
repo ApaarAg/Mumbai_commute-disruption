@@ -85,3 +85,43 @@ test('StationSelect renders bounded scrollable listbox when open', () => {
   assert.match(markup, /overflow-y-auto/);
   assert.match(markup, /max-h-\[min\(240px,40vh\)\]/);
 });
+
+test('StationSelect shows a clear button only when input value is non-empty', () => {
+  const nonEmptyMarkup = renderToStaticMarkup(
+    React.createElement(StationSelect, {
+      id: 'trip-origin',
+      value: 'Bhandup',
+      options: SAMPLE_STATIONS,
+      onChange: () => {},
+    })
+  );
+  assert.match(nonEmptyMarkup, /aria-label="Clear station search"/);
+  assert.match(nonEmptyMarkup, /pr-16/);
+
+  const emptyMarkup = renderToStaticMarkup(
+    React.createElement(StationSelect, {
+      id: 'trip-origin',
+      value: '',
+      options: SAMPLE_STATIONS,
+      onChange: () => {},
+    })
+  );
+  assert.doesNotMatch(emptyMarkup, /aria-label="Clear station search"/);
+  assert.match(emptyMarkup, /pr-9/);
+});
+
+test('StationSelect renders an accessible empty state when zero stations match', () => {
+  const markup = renderToStaticMarkup(
+    React.createElement(StationSelect, {
+      id: 'trip-origin',
+      value: '',
+      options: [],
+      onChange: () => {},
+      defaultOpen: true,
+    })
+  );
+
+  assert.match(markup, /role="status"/);
+  assert.match(markup, /aria-live="polite"/);
+  assert.match(markup, /No matching stations found/);
+});
