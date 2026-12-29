@@ -6,18 +6,85 @@
 import React, { useState } from 'react';
 import { ScheduleRow } from '../types/commute';
 import { formatCount } from '../utils/formatCount';
-import { estimateCrowdComfort, type CrowdLevel } from '../utils/crowdComfort';
+import { estimateCrowdComfort, inferRailDirection, type CrowdLevel } from '../utils/crowdComfort';
+
+export interface ScheduleFilterState {
+  searchQuery: string;
+  serviceFilter: 'All' | 'Train' | 'BEST';
+  trackFilter: 'All' | 'Fast' | 'Slow';
+  directionFilter: 'All' | 'Up' | 'Down';
+  crowdFilter: 'All' | CrowdLevel;
+}
+
+/** Maps unambiguous rail corridor direction to Mumbai railway Up (inbound) / Down (outbound). */
+export function getTripDirectionLabel(origin: string, destination: string): 'Up' | 'Down' | null {
+  const dir = inferRailDirection(origin, destination);
+  if (dir === 'inbound') return 'Up';
+  if (dir === 'outbound') return 'Down';
+  return null;
+}
+
+export function filterSchedules(
+  rows: ScheduleRow[],
+  filters: ScheduleFilterState,
+  origin: string,
+  destination: string,
+): ScheduleRow[] {
+  const query = filters.searchQuery.trim().toLowerCase();
+  const tripDirection = filters.directionFilter === 'All' ? null : getTripDirectionLabel(origin, destination);
+
+  return rows.filter((row) => {
+    if (filters.serviceFilter !== 'All' && row.mode !== filters.serviceFilter) return false;
+
+    if (filters.trackFilter !== 'All') {
+      if (row.mode !== 'Train') return false;
+      if (row.trainType) {
+        if (row.trainType !== filters.trackFilter) return false;
+      } else {
+        const name = row.lineOrRoute.toLowerCase();
+        if (filters.trackFilter === 'Fast' && (!name.includes('fast') || name.includes('semi-fast'))) return false;
+        if (filters.trackFilter === 'Slow' && !name.includes('slow')) return false;
+      }
+    }
+
+    if (filters.directionFilter !== 'All') {
+      if (row.mode !== 'Train') return false;
+      if (tripDirection === null || tripDirection !== filters.directionFilter) return false;
+    }
+
+    if (filters.crowdFilter !== 'All') {
+      const crowd = estimateCrowdComfort(row, origin, destination);
+      if (crowd?.level !== filters.crowdFilter) return false;
+    }
+
+    if (query) {
+      const haystack = [
+        row.lineOrRoute,
+        row.scheduledDeparture,
+        row.adjustedDeparture,
+        row.platformOrFrequency,
+        row.status,
+        row.statusNote,
+      ].join(' ').toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+
+    return true;
+  });
+}
 
 interface SchedulesViewProps {
   schedules: ScheduleRow[];
   origin: string;
   destination: string;
   travelTime: string;
+  onSelectSchedule?: (schedule: ScheduleRow) => void;
 }
 
 export const SchedulesView: React.FC<SchedulesViewProps> = ({
-  schedules, travelTime, origin, destination,
+  schedules, travelTime, origin, destination, onSelectSchedule,
 }) => {
+  const [searchQuery, setSearchQuery] = useState('');
   const [serviceFilter, setServiceFilter] = useState<'All' | 'Train' | 'BEST'>('All');
   const [trackFilter, setTrackFilter] = useState<'All' | 'Fast' | 'Slow'>('All');
   const [directionFilter, setDirectionFilter] = useState<'All' | 'Up' | 'Down'>('All');
@@ -63,17 +130,32 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
     }
   ];
 
-  const visibleSchedules = fallbackSchedules.filter(row => {
-    if (serviceFilter !== 'All' && row.mode !== serviceFilter) return false;
-    if (trackFilter !== 'Fast' && trackFilter !== 'Slow' && trackFilter !== 'All') return true;
-    if (trackFilter === 'Fast' && !row.lineOrRoute.toLowerCase().includes('fast')) return false;
-    if (trackFilter === 'Slow' && !row.lineOrRoute.toLowerCase().includes('slow')) return false;
-    if (crowdFilter !== 'All') {
-      const crowd = estimateCrowdComfort(row, origin, destination);
-      if (crowd?.level !== crowdFilter) return false;
-    }
-    return true;
-  });
+  const tripDirection = getTripDirectionLabel(origin, destination);
+  const visibleSchedules = filterSchedules(
+    fallbackSchedules,
+    { searchQuery, serviceFilter, trackFilter, directionFilter, crowdFilter },
+    origin,
+    destination,
+  );
+  const hasActiveFilters =
+    searchQuery.trim().length > 0 ||
+    serviceFilter !== 'All' ||
+    trackFilter !== 'All' ||
+    directionFilter !== 'All' ||
+    crowdFilter !== 'All';
+
+  const handleClearFilters = () => {
+    setSearchQuery('');
+    setServiceFilter('All');
+    setTrackFilter('All');
+    setDirectionFilter('All');
+    setCrowdFilter('All');
+  };
+
+  const handleSelectRow = (row: ScheduleRow) => {
+    setSelectedRow(row);
+    onSelectSchedule?.(row);
+  };
 
   return (
     <div className="space-y-6 pb-12">
@@ -87,20 +169,34 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-3">
           <div role="group" aria-label="Filter schedules by service" className="flex items-center space-x-1 bg-[#0b0f19] p-1 rounded-2xl border border-slate-800 text-xs font-bold">
-            <button type="button" onClick={() => setServiceFilter('All')} className={`px-3 py-2 rounded-xl transition-all ${serviceFilter === 'All' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}>All Services</button>
-            <button type="button" onClick={() => setServiceFilter('Train')} className={`px-3 py-2 rounded-xl transition-all ${serviceFilter === 'Train' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}>Suburban Trains</button>
-            <button type="button" onClick={() => setServiceFilter('BEST')} className={`px-3 py-2 rounded-xl transition-all ${serviceFilter === 'BEST' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}>BEST Buses</button>
+            <button type="button" aria-pressed={serviceFilter === 'All'} onClick={() => setServiceFilter('All')} className={`px-3 py-2 rounded-xl transition-all ${serviceFilter === 'All' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}>All Services</button>
+            <button type="button" aria-pressed={serviceFilter === 'Train'} onClick={() => setServiceFilter('Train')} className={`px-3 py-2 rounded-xl transition-all ${serviceFilter === 'Train' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}>Suburban Trains</button>
+            <button type="button" aria-pressed={serviceFilter === 'BEST'} onClick={() => setServiceFilter('BEST')} className={`px-3 py-2 rounded-xl transition-all ${serviceFilter === 'BEST' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}>BEST Buses</button>
           </div>
         </div>
       </div>
 
-      {/* Advanced Filter Toolbar: Track, Direction, Crowd */}
+      {/* Advanced Filter Toolbar: Search, Track, Direction, Crowd */}
       <div className="bg-[#111827]/80 backdrop-blur-xl rounded-2xl p-4 border border-slate-800 shadow-xl flex flex-wrap items-center gap-4 text-xs">
-        <div className="flex items-center space-x-2">
+        <div className="flex-1 min-w-[200px]">
+          <label htmlFor="schedule-search" className="sr-only">Search schedules</label>
+          <input
+            id="schedule-search"
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search service, time, platform, status..."
+            className="w-full bg-[#0b0f19] border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+
+        <div role="group" aria-label="Filter schedules by track" className="flex items-center space-x-2">
           <span className="text-slate-400 font-bold">Track:</span>
           {(['All', 'Fast', 'Slow'] as const).map(t => (
             <button
               key={t}
+              type="button"
+              aria-pressed={trackFilter === t}
               onClick={() => setTrackFilter(t)}
               className={`px-3 py-1 rounded-lg font-bold transition-all ${trackFilter === t ? 'bg-indigo-600 text-white' : 'bg-[#0b0f19] text-slate-400 border border-slate-800'}`}
             >
@@ -109,11 +205,13 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
           ))}
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div role="group" aria-label="Filter schedules by direction" className="flex items-center space-x-2">
           <span className="text-slate-400 font-bold">Direction:</span>
           {(['All', 'Up', 'Down'] as const).map(d => (
             <button
               key={d}
+              type="button"
+              aria-pressed={directionFilter === d}
               onClick={() => setDirectionFilter(d)}
               className={`px-3 py-1 rounded-lg font-bold transition-all ${directionFilter === d ? 'bg-indigo-600 text-white' : 'bg-[#0b0f19] text-slate-400 border border-slate-800'}`}
             >
@@ -122,11 +220,13 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
           ))}
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div role="group" aria-label="Filter schedules by crowd level" className="flex items-center space-x-2">
           <span className="text-slate-400 font-bold">Crowd:</span>
           {(['All', 'Low', 'Moderate', 'High'] as const).map(c => (
             <button
               key={c}
+              type="button"
+              aria-pressed={crowdFilter === c}
               onClick={() => setCrowdFilter(c)}
               className={`px-3 py-1 rounded-lg font-bold transition-all ${crowdFilter === c ? 'bg-indigo-600 text-white' : 'bg-[#0b0f19] text-slate-400 border border-slate-800'}`}
             >
@@ -134,7 +234,22 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
             </button>
           ))}
         </div>
+
+        <button
+          type="button"
+          onClick={handleClearFilters}
+          disabled={!hasActiveFilters}
+          className="px-3 py-1.5 rounded-lg font-bold border transition-all bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          Clear Filters
+        </button>
       </div>
+
+      {directionFilter !== 'All' && tripDirection === null && (
+        <p role="status" className="text-xs text-amber-300 bg-amber-950/60 border border-amber-800 rounded-2xl px-4 py-2.5">
+          Up/Down direction cannot be determined unambiguously for {origin} → {destination} because ScheduleRow has no per-row direction field and the stations do not resolve to a single rail corridor.
+        </p>
+      )}
 
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {formatCount(visibleSchedules.length, 'available schedule row', 'available schedule rows')}.
@@ -142,7 +257,12 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
 
       {/* Schedules Table */}
       <div className="bg-[#111827]/80 backdrop-blur-xl rounded-3xl p-6 border border-slate-800 shadow-2xl space-y-4">
-        <h3 className="text-sm font-black text-white">Live Timetable & Candidate Departures</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-black text-white">Live Timetable & Candidate Departures</h3>
+          <span className="text-xs font-semibold text-slate-400">
+            {formatCount(visibleSchedules.length, 'result', 'results')}
+          </span>
+        </div>
 
         <div className="overflow-x-auto rounded-2xl border border-slate-800">
           <table className="w-full min-w-[900px] table-fixed text-left text-xs">
@@ -157,27 +277,47 @@ export const SchedulesView: React.FC<SchedulesViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
-              {visibleSchedules.map((row) => {
-                const crowd = estimateCrowdComfort(row, origin, destination);
-                return (
-                  <tr key={row.id} onClick={() => setSelectedRow(row)} className="hover:bg-indigo-950/40 transition-colors cursor-pointer">
-                    <td className="p-3.5 font-bold text-white">
-                      <button type="button" onClick={() => setSelectedRow(row)} className="text-left hover:underline text-indigo-300">
-                        {row.lineOrRoute}
-                      </button>
-                    </td>
-                    <td className="p-3.5 text-slate-300">{origin} → {destination}</td>
-                    <td className="p-3.5 font-mono text-slate-400">{row.scheduledDeparture}</td>
-                    <td className="p-3.5 font-mono font-bold text-white">{row.adjustedDeparture}</td>
-                    <td className="p-3.5 text-slate-300 truncate">{row.platformOrFrequency} · {row.statusNote} ({crowd?.label ?? 'Moderate'} Crowd)</td>
-                    <td className="p-3.5">
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-indigo-950/80 text-indigo-300 border border-indigo-800">
-                        {row.status}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
+              {visibleSchedules.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="p-6 text-center text-slate-400 font-medium">
+                    No schedules match your current search and filters.
+                  </td>
+                </tr>
+              ) : (
+                visibleSchedules.map((row) => {
+                  const crowd = estimateCrowdComfort(row, origin, destination);
+                  const isSelected = selectedRow?.id === row.id;
+                  return (
+                    <tr
+                      key={row.id}
+                      onClick={() => handleSelectRow(row)}
+                      className={`hover:bg-indigo-950/40 transition-colors cursor-pointer ${isSelected ? 'bg-indigo-950/50' : ''}`}
+                    >
+                      <td className="p-3.5 font-bold text-white">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectRow(row);
+                          }}
+                          className="text-left hover:underline text-indigo-300"
+                        >
+                          {row.lineOrRoute}
+                        </button>
+                      </td>
+                      <td className="p-3.5 text-slate-300">{origin} → {destination}</td>
+                      <td className="p-3.5 font-mono text-slate-400">{row.scheduledDeparture}</td>
+                      <td className="p-3.5 font-mono font-bold text-white">{row.adjustedDeparture}</td>
+                      <td className="p-3.5 text-slate-300 truncate">{row.platformOrFrequency} · {row.statusNote} ({crowd?.label ?? 'Moderate'} Crowd)</td>
+                      <td className="p-3.5">
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-indigo-950/80 text-indigo-300 border border-indigo-800">
+                          {row.status}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

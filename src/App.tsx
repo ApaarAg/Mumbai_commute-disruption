@@ -61,6 +61,8 @@ export default function App() {
   const activeRequestRef = useRef<AbortController | null>(null);
   const [selectedTimeShift, setSelectedTimeShift] = useState<TimeShiftOption | null>(null);
   const [selectedTrip, setSelectedTrip] = useState<ScheduleRow | null>(null);
+  const [plannerStepRequest, setPlannerStepRequest] = useState<{ step: number; nonce: number } | null>(null);
+  const plannerStepNonceRef = useRef(0);
 
   const handleSwapStations = () => {
     setOrigin(destination);
@@ -159,6 +161,14 @@ export default function App() {
     setActiveView(5);
   };
 
+  const handleSelectScheduleFromView = (row: ScheduleRow) => {
+    setSelectedTrip(row);
+    setTravelTime(row.adjustedDeparture);
+    plannerStepNonceRef.current += 1;
+    setPlannerStepRequest({ step: 3, nonce: plannerStepNonceRef.current });
+    setActiveView(1);
+  };
+
   const handleResetPlanner = () => {
     setOrigin('Bhandup');
     setDestination('CSMT');
@@ -169,6 +179,7 @@ export default function App() {
     setWeatherMode('normal');
     setSelectedTimeShift(null);
     setSelectedTrip(null);
+    setPlannerStepRequest(null);
     setActiveView(1);
     setAnnouncement('Planner reset to default Route Workbench.');
   };
@@ -274,6 +285,8 @@ export default function App() {
               onJumpView={(v) => setActiveView(v)}
               selectedTrip={selectedTrip}
               onSelectTrip={(trip) => { setSelectedTrip(trip); setTravelTime(trip.adjustedDeparture); }}
+              requestedStep={plannerStepRequest}
+              onStepRequestHandled={() => setPlannerStepRequest(null)}
             />
           )}
           </section>
@@ -299,6 +312,7 @@ export default function App() {
               origin={origin}
               destination={destination}
               travelTime={travelTime}
+              onSelectSchedule={handleSelectScheduleFromView}
             />
           )}
           </section>
