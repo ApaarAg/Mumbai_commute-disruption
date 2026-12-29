@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { Share2, Copy, Check, MessageSquare } from 'lucide-react';
 import { AnalysisResult, TimeShiftOption } from '../types/commute';
 import { COPY_ERROR_MESSAGE, copyTextToClipboard } from '../utils/clipboard';
+import { formatStatusPing, type PingFormat, type PingTone } from '../utils/statusPing';
 
 interface StatusPingViewProps {
   analysisResult: AnalysisResult;
@@ -16,6 +17,32 @@ interface StatusPingViewProps {
   selectedTimeShift: TimeShiftOption | null;
 }
 
+function Segmented<T extends string>({ label, options, value, onChange }: {
+  label: string;
+  options: [T, string][];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label}>
+      <span className="block text-xs font-bold text-slate-700 mb-2">{label}:</span>
+      <div className="grid grid-flow-col auto-cols-fr gap-2 bg-slate-100 p-1 rounded-2xl text-xs font-bold">
+        {options.map(([id, text]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={value === id}
+            onClick={() => onChange(id)}
+            className={`py-2 rounded-xl transition-all ${value === id ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600'}`}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export const StatusPingView: React.FC<StatusPingViewProps> = ({
   analysisResult,
   origin,
@@ -23,16 +50,26 @@ export const StatusPingView: React.FC<StatusPingViewProps> = ({
   travelTime,
   selectedTimeShift,
 }) => {
-  const [tone, setTone] = useState<'casual' | 'formal' | 'slack'>('casual');
+  const [tone, setTone] = useState<PingTone>('casual');
+  const [format, setFormat] = useState<PingFormat>('whatsapp');
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
   const [customMsg, setCustomMsg] = useState('');
 
-  const defaultMsg = tone === 'slack' 
-    ? `:train: *Commute Update (${origin} → ${destination})*: Status is *${analysisResult.verdict}* (${analysisResult.estimatedDelay}). Recommended: ${analysisResult.alternativeAction}${selectedTimeShift ? ` [Dep: ${selectedTimeShift.departureTime}]` : ''}`
-    : tone === 'formal'
-    ? `Commute advisory notice for ${origin} to ${destination} at ${travelTime}. Impact level: ${analysisResult.verdict} (${analysisResult.estimatedDelay} estimated delay). Action: ${analysisResult.alternativeAction}`
-    : `Hey! Commute from ${origin} to ${destination} at ${travelTime} has a ${analysisResult.verdict} (${analysisResult.estimatedDelay}). Taking recommended reroute!`;
+  const defaultMsg = formatStatusPing(
+    {
+      origin,
+      destination,
+      travelTime,
+      verdict: analysisResult.verdict,
+      delay: analysisResult.estimatedDelay,
+      action: analysisResult.alternativeAction,
+      departure: selectedTimeShift?.departureTime,
+      advisories: (analysisResult.matchedAlerts ?? []).map((a) => a.summary).filter(Boolean),
+    },
+    format,
+    tone,
+  );
 
   const activeMsg = customMsg || defaultMsg;
 
@@ -63,36 +100,25 @@ export const StatusPingView: React.FC<StatusPingViewProps> = ({
           </div>
         </div>
 
-        {/* Tone Selector */}
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-2">Select Ping Tone & Format:</label>
-          <div className="grid grid-cols-3 gap-2 bg-slate-100 p-1 rounded-2xl text-xs font-bold">
-            <button
-              onClick={() => { setTone('casual'); setCustomMsg(''); }}
-              className={`py-2 rounded-xl transition-all ${tone === 'casual' ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600'}`}
-            >
-              Casual / Friends
-            </button>
-            <button
-              onClick={() => { setTone('formal'); setCustomMsg(''); }}
-              className={`py-2 rounded-xl transition-all ${tone === 'formal' ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600'}`}
-            >
-              Formal / Work
-            </button>
-            <button
-              onClick={() => { setTone('slack'); setCustomMsg(''); }}
-              className={`py-2 rounded-xl transition-all ${tone === 'slack' ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600'}`}
-            >
-              Slack / Discord
-            </button>
-          </div>
-        </div>
+        {/* Format and Tone Selectors */}
+        <Segmented
+          label="Format"
+          options={[['whatsapp', 'WhatsApp'], ['slack', 'Slack'], ['sms', 'Compact SMS']]}
+          value={format}
+          onChange={(value) => { setFormat(value); setCustomMsg(''); }}
+        />
+        <Segmented
+          label="Tone"
+          options={[['casual', 'Casual / Friends'], ['formal', 'Formal / Work']]}
+          value={tone}
+          onChange={(value) => { setTone(value); setCustomMsg(''); }}
+        />
 
         {/* Editable Message Box */}
         <div className="space-y-2">
           <label className="block text-xs font-bold text-slate-700">Editable Message Preview:</label>
           <textarea
-            rows={4}
+            rows={7}
             value={activeMsg}
             onChange={(e) => setCustomMsg(e.target.value)}
             className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/30 leading-relaxed shadow-inner"
@@ -116,6 +142,9 @@ export const StatusPingView: React.FC<StatusPingViewProps> = ({
             </>
           )}
         </button>
+        <p role="status" aria-live="polite" className="text-xs font-bold text-emerald-700 text-center">
+          {copied ? 'Copied!' : ''}
+        </p>
         {copyError && <p role="alert" className="text-xs font-medium text-rose-600 text-center">{copyError}</p>}
 
       </div>
