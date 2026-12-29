@@ -133,7 +133,13 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
   const currentSliderMin = timeToSliderVal(travelTime);
   const isLateNight = currentSliderMin >= 1425 || currentSliderMin <= 30; // 23:45 to 00:30
 
-  const stationOptions = [...new Set(Object.values(CORRIDOR_STATIONS).flat())];
+  const stationOptions = [
+  ...new Set([
+    ...Object.values(CORRIDOR_STATIONS).flat(),
+    'BKC',
+    'Lokmanya Tilak Terminus',
+  ]),
+];
   const detectNearestStation = () => {
     if (!navigator.geolocation) { window.alert('Location detection is not available in this browser.'); return; }
     navigator.geolocation.getCurrentPosition(({ coords }) => {
