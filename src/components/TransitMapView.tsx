@@ -75,6 +75,9 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
   const [selectedHotspotId, setSelectedHotspotId] = useState<string | null>(null);
   const [activeStationId, setActiveStationId] = useState<string>('Kurla');
   const [hoveredStationId, setHoveredStationId] = useState<string | null>(null);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const inspectorRef = useRef<HTMLDivElement>(null);
+  const stationRefs = useRef(new Map<string, SVGGElement>());
 
   // Pan & Zoom state
   const [scale, setScale] = useState(1);
@@ -97,6 +100,29 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
   const activeMeta = STATION_META[activeStationNode.name] || { fullName: activeStationNode.name, lines: activeStationNode.corridors, waterlogRisk: 'Low' };
   const hoveredStationNode = hoveredStationId ? SCHEMATIC_NODES.find(n => n.id.toLowerCase() === hoveredStationId.toLowerCase() || n.name.toLowerCase() === hoveredStationId.toLowerCase()) : null;
   const hoveredMeta = hoveredStationNode ? (STATION_META[hoveredStationNode.name] || { fullName: hoveredStationNode.name, lines: hoveredStationNode.corridors, waterlogRisk: 'Low' }) : null;
+
+  const closeInspector = () => {
+    const restoreFocus = inspectorRef.current?.contains(document.activeElement);
+    setInspectorOpen(false);
+    if (restoreFocus) stationRefs.current.get(activeStationNode.id)?.focus();
+  };
+
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (hoveredStationId) {
+        event.preventDefault();
+        setHoveredStationId(null);
+      } else if (inspectorOpen) {
+        event.preventDefault();
+        const restoreFocus = inspectorRef.current?.contains(document.activeElement);
+        setInspectorOpen(false);
+        if (restoreFocus) stationRefs.current.get(activeStationNode.id)?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [hoveredStationId, inspectorOpen, activeStationNode.id]);
 
   const updateMapTransform = (nextScale: number, nextPan: { x: number; y: number }) => {
     transformRef.current = { scale: nextScale, pan: nextPan };
@@ -332,7 +358,7 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
 
           {/* Hover Tooltip Popover */}
           {hoveredStationNode && hoveredMeta && (
-            <div className="absolute top-6 left-6 z-30 bg-[#111827]/95 backdrop-blur-2xl p-3.5 rounded-2xl border border-indigo-500/40 shadow-2xl w-64 pointer-events-none space-y-1.5 text-slate-100 animate-fadeIn">
+            <div role="tooltip" className="absolute top-6 left-6 z-30 bg-[#111827]/95 backdrop-blur-2xl p-3.5 rounded-2xl border border-indigo-500/40 shadow-2xl w-64 pointer-events-none space-y-1.5 text-slate-100 animate-fadeIn">
               <div className="flex items-center justify-between">
                 <h5 className="text-sm font-bold text-white">{hoveredStationNode.name}</h5>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-950 text-indigo-300">{hoveredMeta.lines[0]}</span>
@@ -409,6 +435,19 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
                 return (
                   <g
                     key={node.id}
+                    ref={el => { if (el) stationRefs.current.set(node.id, el); else stationRefs.current.delete(node.id); }}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Inspect ${node.name} station`}
+                    aria-expanded={isSelected && inspectorOpen}
+                    aria-controls="station-inspector"
+                    onKeyDown={event => {
+                      if (event.key !== 'Enter' && event.key !== ' ') return;
+                      event.preventDefault();
+                      setActiveStationId(node.name);
+                      setInspectorOpen(true);
+                      setHoveredStationId(null);
+                    }}
                     onClick={(e) => {
                       e.stopPropagation();
                       if (suppressStationClick.current) {
@@ -416,11 +455,13 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
                         return;
                       }
                       setActiveStationId(node.name);
+                      setInspectorOpen(true);
                     }}
                     onMouseEnter={() => setHoveredStationId(node.name)}
                     onMouseLeave={() => setHoveredStationId(null)}
-                    className="cursor-pointer group"
+                    className="station-marker cursor-pointer group"
                   >
+                    <circle className="station-focus-ring" cx={node.x} cy={node.y} r="23" fill="none" stroke="#a5b4fc" strokeWidth="4" />
                     {isOrig || isDest ? (
                       <circle cx={node.x} cy={node.y} r="18" fill="none" stroke={isOrig ? '#a855f7' : '#22d3ee'} strokeWidth="2.5" className="animate-ping opacity-75" />
                     ) : null}
@@ -457,7 +498,7 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
         </div>
 
         {/* Right Scrollable Detailed Station Inspector Panel (col-span-4) */}
-        <div className="lg:col-span-4 bg-[#111827]/90 backdrop-blur-xl rounded-3xl border border-slate-800 shadow-2xl p-6 flex flex-col space-y-5 text-slate-100 max-h-[760px] overflow-y-auto">
+        {inspectorOpen ? <div ref={inspectorRef} id="station-inspector" role="region" aria-label="Station Inspector" className="lg:col-span-4 bg-[#111827]/90 backdrop-blur-xl rounded-3xl border border-slate-800 shadow-2xl p-6 flex flex-col space-y-5 text-slate-100 max-h-[760px] overflow-y-auto">
           <div className="flex items-center justify-between border-b border-slate-800 pb-3">
             <div className="flex items-center space-x-2.5">
               <div className="w-9 h-9 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center border border-indigo-500/30">
@@ -468,9 +509,15 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
                 <h3 className="text-base font-black text-white">{activeStationNode.name}</h3>
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 text-[10px] font-bold border border-slate-700">
-              {activeStationNode.id}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 text-[10px] font-bold border border-slate-700">
+                {activeStationNode.id}
+              </span>
+              <button type="button" aria-label="Close station inspector" onClick={closeInspector}
+                className="p-2 rounded-xl text-slate-300 hover:bg-slate-800">
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           {/* Working Set as Origin / Destination Buttons right at the top */}
@@ -572,7 +619,12 @@ export const TransitMapView: React.FC<TransitMapViewProps> = ({
               </div>
             </div>
           </div>
-        </div>
+        </div> : <div className="lg:col-span-4">
+          <button type="button" onClick={() => { setInspectorOpen(true); stationRefs.current.get(activeStationNode.id)?.focus(); }}
+            className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">
+            Open station inspector
+          </button>
+        </div>}
 
       </div>
 
