@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { getInitialRouteState, useRouteQuerySync } from './hooks/useRouteQuerySync';
 import { 
   analyzeCommute, 
@@ -17,11 +17,21 @@ import { useHealthCheck } from './hooks/useHealthCheck';
 import { workspaceShortcut } from './utils/workspaceAccessibility';
 import { areSameStation } from './utils/stationSelect';
 import { OverviewWorkbench } from './components/OverviewWorkbench';
-import { TransitMapView } from './components/TransitMapView';
-import { SchedulesView } from './components/SchedulesView';
-import { DiffSimulatorView } from './components/DiffSimulatorView';
-import { StatusPingView } from './components/StatusPingView';
 import { ErrorBoundary } from './components/ErrorBoundary';
+
+// Secondary tabs load on first visit; the Route Workbench stays in the main bundle.
+const TransitMapView = lazy(() => import('./components/TransitMapView').then((m) => ({ default: m.TransitMapView })));
+const SchedulesView = lazy(() => import('./components/SchedulesView').then((m) => ({ default: m.SchedulesView })));
+const DiffSimulatorView = lazy(() => import('./components/DiffSimulatorView').then((m) => ({ default: m.DiffSimulatorView })));
+const StatusPingView = lazy(() => import('./components/StatusPingView').then((m) => ({ default: m.StatusPingView })));
+
+const tabSkeleton = (
+  <div role="status" className="rounded-3xl border border-white/10 bg-white/5 backdrop-blur-md p-8 space-y-4 motion-safe:animate-pulse">
+    <span className="sr-only">Loading view…</span>
+    <div className="h-6 w-1/3 rounded-xl bg-white/10" />
+    <div className="h-64 rounded-2xl bg-white/10" />
+  </div>
+);
 
 export default function App() {
   const [activeView, setActiveView] = useState<number>(1);
@@ -238,6 +248,7 @@ export default function App() {
         {/* Main View Container */}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
           <ErrorBoundary resetKey={activeView} onReset={handleResetPlanner}>
+          <Suspense fallback={tabSkeleton}>
           <section id="workspace-panel-1" role="tabpanel" aria-labelledby="workspace-tab-1" tabIndex={0} hidden={activeView !== 1}>
           {activeView === 1 && (
             <OverviewWorkbench
@@ -317,6 +328,7 @@ export default function App() {
             />
           )}
           </section>
+          </Suspense>
           </ErrorBoundary>
         </main>
       </div>
