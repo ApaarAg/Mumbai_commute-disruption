@@ -143,6 +143,16 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
     }, () => window.alert('Could not read your location. Check browser location permission.'), { enableHighAccuracy: true, timeout: 10000 });
   };
 
+  const handlePlannerSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (areSameStation(origin, destination)) {
+      setStationValidationError(SAME_STATION_ERROR);
+      return;
+    }
+    setStationValidationError(null);
+    setPlannerStep(2);
+  };
+
   const handleSliderChange = (val: number) => {
     setTravelTime(sliderValToTime(val));
   };
@@ -225,7 +235,11 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
         {/* STEP 1 — Where & When */}
         {plannerStep === 1 && (
           <div className="space-y-5 animate-fadeIn pt-2">
-            <div className="grid grid-cols-1 sm:grid-cols-[1fr,auto,1fr] gap-3 items-center">
+            <form
+              id="trip-planner-form"
+              onSubmit={handlePlannerSubmit}
+              className="grid grid-cols-1 sm:grid-cols-[1fr,auto,1fr] gap-3 items-center"
+            >
               <div>
                 <label htmlFor="trip-origin" className="block text-xs font-semibold text-slate-400 mb-1">Origin Station</label>
                 <StationSelect
@@ -264,7 +278,7 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
                   }}
                 />
               </div>
-            </div>
+            </form>
 
             {/* Mode & Time Controls */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
@@ -338,14 +352,8 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
             )}
 
             <button
-              onClick={() => {
-                if (areSameStation(origin, destination)) {
-                  setStationValidationError(SAME_STATION_ERROR);
-                  return;
-                }
-                setStationValidationError(null);
-                setPlannerStep(2);
-              }}
+              type="submit"
+              form="trip-planner-form"
               disabled={isSameStation}
               className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:opacity-95 disabled:bg-slate-800 disabled:opacity-50 text-white font-bold text-xs shadow-lg transition-all flex items-center justify-center space-x-2"
             >
