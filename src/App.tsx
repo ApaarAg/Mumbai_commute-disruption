@@ -54,7 +54,7 @@ export default function App() {
   const [backendBaseUrl, setBackendBaseUrl] = useState('');
   const [showApiSettings, setShowApiSettings] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'idle' | 'checking' | 'connected' | 'offline'>('idle');
-  const health = useHealthCheck({ baseUrl: backendBaseUrl, enabled: useBackend });
+  const health = useHealthCheck({ baseUrl: useBackend ? backendBaseUrl : '', enabled: true });
 
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -198,16 +198,15 @@ export default function App() {
           onOpenSettings={() => setShowApiSettings(true)}
         />
 
-        {useBackend && (
-          <HealthBanner
-            isOffline={health.isOffline}
-            isRetrying={health.isRetrying}
-            lastError={health.lastError}
-            onRetry={() => {
-              void health.retry();
-            }}
-          />
-        )}
+        <HealthBanner
+          issueKind={health.issueKind}
+          isRetrying={health.isRetrying}
+          lastError={health.lastError}
+          lastIngestIST={health.lastIngestIST}
+          onRetry={() => {
+            void health.retry();
+          }}
+        />
 
         {/* API Settings Modal */}
         {showApiSettings && (
