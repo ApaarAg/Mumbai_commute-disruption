@@ -5,6 +5,7 @@
 
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { getInitialRouteState, useRouteQuerySync } from './hooks/useRouteQuerySync';
+import { useDocumentMeta } from './hooks/useDocumentMeta';
 import { 
   analyzeCommute, 
   testBackendConnection,
@@ -42,6 +43,7 @@ export default function App() {
   const [announcement, setAnnouncement] = useState('');
   const [travelTime, setTravelTime] = useState(initialRoute.travelTime);
   useRouteQuerySync(origin, destination, travelTime);
+  useDocumentMeta(origin, destination, travelTime);
   const [weatherMode, setWeatherMode] = useState<WeatherMode>('normal');
   const latestRequest = useRef(0);
   const shouldScrollResultsRef = useRef(false);
