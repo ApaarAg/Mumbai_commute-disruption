@@ -27,6 +27,7 @@ interface OverviewWorkbenchProps {
   destination: string;
   setDestination: (s: string) => void;
   onSwapStations: () => void;
+  frequentStations?: readonly string[];
   travelTime: string;
   setTravelTime: (t: string) => void;
   bufferMinutes: number;
@@ -54,6 +55,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   destination,
   setDestination,
   onSwapStations,
+  frequentStations,
   travelTime,
   setTravelTime,
   bufferMinutes,
@@ -228,6 +230,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
           destination={destination}
           setDestination={setDestination}
           onSwapStations={onSwapStations}
+          frequentStations={frequentStations}
           travelTime={travelTime}
           setTravelTime={setTravelTime}
           bufferMinutes={bufferMinutes}

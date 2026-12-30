@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { addStationAnalysis, frequentStations, loadStationCounts } from './utils/frequentStations';
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { getInitialRouteState, useRouteQuerySync } from './hooks/useRouteQuerySync';
 import { 
@@ -42,6 +43,8 @@ export default function App() {
   const [initialRoute] = useState(getInitialRouteState);
   const [origin, setOrigin] = useState(initialRoute.origin);
   const [destination, setDestination] = useState(initialRoute.destination);
+  const [stationCounts, setStationCounts] = useState(loadStationCounts);
+  const lastAnalyzedRoute = useRef([initialRoute.origin, initialRoute.destination]);
   const [announcement, setAnnouncement] = useState('');
   const [travelTime, setTravelTime] = useState(initialRoute.travelTime);
   useRouteQuerySync(origin, destination, travelTime);
@@ -118,6 +121,11 @@ export default function App() {
       });
       if (controller.signal.aborted || request !== latestRequest.current) return;
       setAnalysisResult(res);
+      const [lastOrigin, lastDestination] = lastAnalyzedRoute.current;
+      if (focusResults || origin !== lastOrigin || destination !== lastDestination) {
+        setStationCounts(addStationAnalysis(stationCounts, [origin, destination]));
+        lastAnalyzedRoute.current = [origin, destination];
+      }
       if (shouldScrollResultsRef.current) {
         shouldScrollResultsRef.current = false;
         setResultsFocusTrigger((n) => n + 1);
@@ -270,6 +278,7 @@ export default function App() {
               destination={destination}
               setDestination={setDestination}
               onSwapStations={handleSwapStations}
+              frequentStations={frequentStations(stationCounts)}
               travelTime={travelTime}
               setTravelTime={setTravelTime}
               bufferMinutes={bufferMinutes}
