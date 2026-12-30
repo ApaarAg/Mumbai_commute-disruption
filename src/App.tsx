@@ -14,6 +14,7 @@ import { AnalysisResult, CommuteModeFilter, ScheduleRow, TimeShiftOption, Weathe
 import { Navbar } from './components/Navbar';
 import { HealthBanner } from './components/HealthBanner';
 import { useHealthCheck } from './hooks/useHealthCheck';
+import { SLIDER_DEBOUNCE_MS, TEXT_DEBOUNCE_MS, useDebounce } from './hooks/useDebounce';
 import { copyTextToClipboard } from './utils/clipboard';
 import { formatDebugSnapshotJson } from './utils/debugSnapshot';
 import { workspaceShortcut } from './utils/workspaceAccessibility';
@@ -62,6 +63,12 @@ export default function App() {
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const activeRequestRef = useRef<AbortController | null>(null);
+
+  const debouncedOrigin = useDebounce(origin, TEXT_DEBOUNCE_MS);
+  const debouncedDestination = useDebounce(destination, TEXT_DEBOUNCE_MS);
+  const debouncedTravelTime = useDebounce(travelTime, TEXT_DEBOUNCE_MS);
+  const debouncedBufferMinutes = useDebounce(bufferMinutes, SLIDER_DEBOUNCE_MS);
+  const debouncedAdvisoriesText = useDebounce(rawAdvisoriesText, TEXT_DEBOUNCE_MS);
   const [selectedTimeShift, setSelectedTimeShift] = useState<TimeShiftOption | null>(null);
   const [selectedTrip, setSelectedTrip] = useState<ScheduleRow | null>(null);
   const [plannerStepRequest, setPlannerStepRequest] = useState<{ step: number; nonce: number } | null>(null);
@@ -147,7 +154,15 @@ export default function App() {
       activeRequestRef.current?.abort();
       activeRequestRef.current = null;
     };
-  }, [modeFilter, origin, destination, travelTime, bufferMinutes, rawAdvisoriesText, weatherMode]);
+  }, [
+    modeFilter,
+    debouncedOrigin,
+    debouncedDestination,
+    debouncedTravelTime,
+    debouncedBufferMinutes,
+    debouncedAdvisoriesText,
+    weatherMode,
+  ]);
 
   const handleTestConnection = async () => {
     setConnectionStatus('checking');
