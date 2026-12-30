@@ -15,6 +15,8 @@ import { Navbar } from './components/Navbar';
 import { HealthBanner } from './components/HealthBanner';
 import { useHealthCheck } from './hooks/useHealthCheck';
 import { SLIDER_DEBOUNCE_MS, TEXT_DEBOUNCE_MS, useDebounce } from './hooks/useDebounce';
+import { copyTextToClipboard } from './utils/clipboard';
+import { formatDebugSnapshotJson } from './utils/debugSnapshot';
 import { workspaceShortcut } from './utils/workspaceAccessibility';
 import { areSameStation } from './utils/stationSelect';
 import { OverviewWorkbench } from './components/OverviewWorkbench';
@@ -36,6 +38,7 @@ const tabSkeleton = (
 
 export default function App() {
   const [activeView, setActiveView] = useState<number>(1);
+  const [debugCopied, setDebugCopied] = useState(false);
 
   const [initialRoute] = useState(getInitialRouteState);
   const [origin, setOrigin] = useState(initialRoute.origin);
@@ -359,6 +362,39 @@ export default function App() {
           </Suspense>
           </ErrorBoundary>
         </main>
+
+        <footer className="max-w-[1440px] w-full mx-auto px-6 pb-6 flex items-center justify-end gap-3 text-xs text-slate-500">
+          {debugCopied && (
+            <span role="status" className="font-semibold text-emerald-700">
+              Copied!
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              const json = formatDebugSnapshotJson({
+                origin,
+                destination,
+                travelTime,
+                bufferMinutes,
+                modeFilter,
+                weatherMode,
+                rawAdvisoriesText,
+                analysisResult,
+                activeView,
+              });
+              void copyTextToClipboard(json).then((ok) => {
+                if (ok) {
+                  setDebugCopied(true);
+                  setTimeout(() => setDebugCopied(false), 2000);
+                }
+              });
+            }}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Copy Debug State
+          </button>
+        </footer>
       </div>
   );
 }
