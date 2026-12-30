@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { getInitialRouteState, useRouteQuerySync } from './hooks/useRouteQuerySync';
 import { 
   analyzeCommute, 
@@ -14,17 +14,30 @@ import { AnalysisResult, CommuteModeFilter, ScheduleRow, TimeShiftOption, Weathe
 import { Navbar } from './components/Navbar';
 import { HealthBanner } from './components/HealthBanner';
 import { useHealthCheck } from './hooks/useHealthCheck';
+import { copyTextToClipboard } from './utils/clipboard';
+import { formatDebugSnapshotJson } from './utils/debugSnapshot';
 import { workspaceShortcut } from './utils/workspaceAccessibility';
 import { areSameStation } from './utils/stationSelect';
 import { OverviewWorkbench } from './components/OverviewWorkbench';
-import { TransitMapView } from './components/TransitMapView';
-import { SchedulesView } from './components/SchedulesView';
-import { DiffSimulatorView } from './components/DiffSimulatorView';
-import { StatusPingView } from './components/StatusPingView';
 import { ErrorBoundary } from './components/ErrorBoundary';
+
+// Secondary tabs load on first visit; the Route Workbench stays in the main bundle.
+const TransitMapView = lazy(() => import('./components/TransitMapView').then((m) => ({ default: m.TransitMapView })));
+const SchedulesView = lazy(() => import('./components/SchedulesView').then((m) => ({ default: m.SchedulesView })));
+const DiffSimulatorView = lazy(() => import('./components/DiffSimulatorView').then((m) => ({ default: m.DiffSimulatorView })));
+const StatusPingView = lazy(() => import('./components/StatusPingView').then((m) => ({ default: m.StatusPingView })));
+
+const tabSkeleton = (
+  <div role="status" className="rounded-3xl border border-white/10 bg-white/5 backdrop-blur-md p-8 space-y-4 motion-safe:animate-pulse">
+    <span className="sr-only">Loading view…</span>
+    <div className="h-6 w-1/3 rounded-xl bg-white/10" />
+    <div className="h-64 rounded-2xl bg-white/10" />
+  </div>
+);
 
 export default function App() {
   const [activeView, setActiveView] = useState<number>(1);
+  const [debugCopied, setDebugCopied] = useState(false);
 
   const [initialRoute] = useState(getInitialRouteState);
   const [origin, setOrigin] = useState(initialRoute.origin);
@@ -44,13 +57,15 @@ export default function App() {
   const [backendBaseUrl, setBackendBaseUrl] = useState('');
   const [showApiSettings, setShowApiSettings] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'idle' | 'checking' | 'connected' | 'offline'>('idle');
-  const health = useHealthCheck({ baseUrl: backendBaseUrl, enabled: useBackend });
+  const health = useHealthCheck({ baseUrl: useBackend ? backendBaseUrl : '', enabled: true });
 
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const activeRequestRef = useRef<AbortController | null>(null);
   const [selectedTimeShift, setSelectedTimeShift] = useState<TimeShiftOption | null>(null);
   const [selectedTrip, setSelectedTrip] = useState<ScheduleRow | null>(null);
+  const [plannerStepRequest, setPlannerStepRequest] = useState<{ step: number; nonce: number } | null>(null);
+  const plannerStepNonceRef = useRef(0);
 
   const handleSwapStations = () => {
     setOrigin(destination);
@@ -149,6 +164,14 @@ export default function App() {
     setActiveView(5);
   };
 
+  const handleSelectScheduleFromView = (row: ScheduleRow) => {
+    setSelectedTrip(row);
+    setTravelTime(row.adjustedDeparture);
+    plannerStepNonceRef.current += 1;
+    setPlannerStepRequest({ step: 3, nonce: plannerStepNonceRef.current });
+    setActiveView(1);
+  };
+
   const handleResetPlanner = () => {
     setOrigin('Bhandup');
     setDestination('CSMT');
@@ -159,6 +182,7 @@ export default function App() {
     setWeatherMode('normal');
     setSelectedTimeShift(null);
     setSelectedTrip(null);
+    setPlannerStepRequest(null);
     setActiveView(1);
     setAnnouncement('Planner reset to default Route Workbench.');
   };
@@ -177,16 +201,15 @@ export default function App() {
           onOpenSettings={() => setShowApiSettings(true)}
         />
 
-        {useBackend && (
-          <HealthBanner
-            isOffline={health.isOffline}
-            isRetrying={health.isRetrying}
-            lastError={health.lastError}
-            onRetry={() => {
-              void health.retry();
-            }}
-          />
-        )}
+        <HealthBanner
+          issueKind={health.issueKind}
+          isRetrying={health.isRetrying}
+          lastError={health.lastError}
+          lastIngestIST={health.lastIngestIST}
+          onRetry={() => {
+            void health.retry();
+          }}
+        />
 
         {/* API Settings Modal */}
         {showApiSettings && (
@@ -238,6 +261,7 @@ export default function App() {
         {/* Main View Container */}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
           <ErrorBoundary resetKey={activeView} onReset={handleResetPlanner}>
+          <Suspense fallback={tabSkeleton}>
           <section id="workspace-panel-1" role="tabpanel" aria-labelledby="workspace-tab-1" tabIndex={0} hidden={activeView !== 1}>
           {activeView === 1 && (
             <OverviewWorkbench
@@ -263,6 +287,8 @@ export default function App() {
               onJumpView={(v) => setActiveView(v)}
               selectedTrip={selectedTrip}
               onSelectTrip={(trip) => { setSelectedTrip(trip); setTravelTime(trip.adjustedDeparture); }}
+              requestedStep={plannerStepRequest}
+              onStepRequestHandled={() => setPlannerStepRequest(null)}
             />
           )}
           </section>
@@ -288,6 +314,7 @@ export default function App() {
               origin={origin}
               destination={destination}
               travelTime={travelTime}
+              onSelectSchedule={handleSelectScheduleFromView}
             />
           )}
           </section>
@@ -317,8 +344,42 @@ export default function App() {
             />
           )}
           </section>
+          </Suspense>
           </ErrorBoundary>
         </main>
+
+        <footer className="max-w-[1440px] w-full mx-auto px-6 pb-6 flex items-center justify-end gap-3 text-xs text-slate-500">
+          {debugCopied && (
+            <span role="status" className="font-semibold text-emerald-700">
+              Copied!
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              const json = formatDebugSnapshotJson({
+                origin,
+                destination,
+                travelTime,
+                bufferMinutes,
+                modeFilter,
+                weatherMode,
+                rawAdvisoriesText,
+                analysisResult,
+                activeView,
+              });
+              void copyTextToClipboard(json).then((ok) => {
+                if (ok) {
+                  setDebugCopied(true);
+                  setTimeout(() => setDebugCopied(false), 2000);
+                }
+              });
+            }}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Copy Debug State
+          </button>
+        </footer>
       </div>
   );
 }
