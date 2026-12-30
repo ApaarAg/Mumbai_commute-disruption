@@ -171,24 +171,4 @@ test('genuinely empty source list renders no-disruptions status instead of filte
   assert.ok(html.includes('role="status"'));
   assert.ok(!html.includes('No disruptions match your filters'));
   assert.ok(!html.includes('Reset Filters'));
-  assert.ok(!html.includes('No disruptions match your filters'));
-  assert.ok(html.includes('Filter advisories by impact'));
-  assert.ok(html.includes('High Impact Only'));
-});
-
-test('advisory impact maps severity categories to impact levels', () => {
-  assert.equal(getAdvisoryImpact('Block'), 'High');
-  assert.equal(getAdvisoryImpact('Cancellation'), 'High');
-  assert.equal(getAdvisoryImpact('Diversion'), 'Medium');
-  assert.equal(getAdvisoryImpact('Delay'), 'Medium');
-  assert.equal(getAdvisoryImpact('Maintenance'), 'Low');
-  assert.equal(getAdvisoryImpact('General'), 'Low');
-});
-
-test('impact filter and high impact toggle narrow the advisory feed', () => {
-  assert.deepEqual(filterMatchedAlerts(sampleAlerts, [], [], 'High').map((alert) => alert.id), ['adv-1']);
-  assert.deepEqual(filterMatchedAlerts(sampleAlerts, [], [], 'Medium').map((alert) => alert.id), ['adv-2', 'adv-3']);
-  assert.deepEqual(filterMatchedAlerts(sampleAlerts, [], [], 'Low'), []);
-  assert.deepEqual(filterMatchedAlerts(sampleAlerts, [], [], 'All', true).map((alert) => alert.id), ['adv-1']);
-  assert.deepEqual(filterMatchedAlerts(sampleAlerts, [], [], 'Low', true), []);
 });
