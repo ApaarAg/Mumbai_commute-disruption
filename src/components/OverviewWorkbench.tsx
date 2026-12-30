@@ -120,11 +120,11 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-12">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-12 print:block print:pb-0">
       
       {/* COLUMN 1 & 2: Trip Planner & Time Selector Experience (col-span-8) */}
-      <section className="lg:col-span-8 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+      <section className="lg:col-span-8 space-y-6 print:w-full print:space-y-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-1 print:hidden">
           <div className="text-xs font-black text-slate-400 uppercase tracking-wider">TRIP PLANNER & TIME SELECTOR</div>
           <div className="flex items-center gap-2">
             <button
@@ -152,7 +152,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
         </div>
 
         {/* Saved Trips Bar */}
-        <div className="bg-[#111827]/80 backdrop-blur-xl rounded-2xl border border-slate-800 p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+        <div className="bg-[#111827]/80 backdrop-blur-xl rounded-2xl border border-slate-800 p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xl print:hidden">
           <div className="flex items-center space-x-2 text-xs font-bold text-slate-300">
             <span>Saved Trips:</span>
           </div>
@@ -244,7 +244,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
       </section>
 
       {/* COLUMN 3: Intelligent Advisory Hub Sidebar (col-span-4) */}
-      <section className="lg:col-span-4 space-y-6">
+      <section className="lg:col-span-4 space-y-6 print:hidden">
         <div className="text-xs font-black text-slate-400 uppercase tracking-wider mb-1">Intelligent Advisory Hub</div>
 
         {/* Mini Map Preview Card */}

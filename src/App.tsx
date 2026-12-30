@@ -188,32 +188,34 @@ export default function App() {
   };
 
   return (
-      <div className="min-h-screen bg-[#0b0f19] text-slate-100 antialiased font-sans pb-24 selection:bg-indigo-500 selection:text-white">
+      <div className="min-h-screen bg-[#0b0f19] text-slate-100 antialiased font-sans pb-24 selection:bg-indigo-500 selection:text-white print:min-h-0 print:bg-white print:text-slate-900 print:pb-0">
         {/* Top Navigation Ribbon */}
-        <Navbar
-          activeView={activeView}
-          setActiveView={setActiveView}
-          analysisResult={analysisResult}
-          origin={origin}
-          destination={destination}
-          travelTime={travelTime}
-          weatherMode={weatherMode}
-          onOpenSettings={() => setShowApiSettings(true)}
-        />
+        <div className="print:hidden">
+          <Navbar
+            activeView={activeView}
+            setActiveView={setActiveView}
+            analysisResult={analysisResult}
+            origin={origin}
+            destination={destination}
+            travelTime={travelTime}
+            weatherMode={weatherMode}
+            onOpenSettings={() => setShowApiSettings(true)}
+          />
 
-        <HealthBanner
-          issueKind={health.issueKind}
-          isRetrying={health.isRetrying}
-          lastError={health.lastError}
-          lastIngestIST={health.lastIngestIST}
-          onRetry={() => {
-            void health.retry();
-          }}
-        />
+          <HealthBanner
+            issueKind={health.issueKind}
+            isRetrying={health.isRetrying}
+            lastError={health.lastError}
+            lastIngestIST={health.lastIngestIST}
+            onRetry={() => {
+              void health.retry();
+            }}
+          />
+        </div>
 
         {/* API Settings Modal */}
         {showApiSettings && (
-          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 print:hidden">
             <div className="bg-[#111827] text-slate-100 p-6 rounded-3xl max-w-md w-full border border-slate-800 shadow-2xl space-y-4">
               <h3 className="text-base font-bold text-white">Configure Backend API</h3>
               <p className="text-xs text-slate-400">Connect to your FastAPI or Node backend endpoint for real-time diff analysis (optional; 100% client-first mode is fully active).</p>
@@ -256,10 +258,10 @@ export default function App() {
           </div>
         )}
 
-        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
+        <div className="sr-only print:hidden" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
 
         {/* Main View Container */}
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 print:max-w-none print:mx-0 print:px-0 print:pt-0">
           <ErrorBoundary resetKey={activeView} onReset={handleResetPlanner}>
           <Suspense fallback={tabSkeleton}>
           <section id="workspace-panel-1" role="tabpanel" aria-labelledby="workspace-tab-1" tabIndex={0} hidden={activeView !== 1}>
@@ -348,7 +350,7 @@ export default function App() {
           </ErrorBoundary>
         </main>
 
-        <footer className="max-w-[1440px] w-full mx-auto px-6 pb-6 flex items-center justify-end gap-3 text-xs text-slate-500">
+        <footer className="max-w-[1440px] w-full mx-auto px-6 pb-6 flex items-center justify-end gap-3 text-xs text-slate-500 print:hidden">
           {debugCopied && (
             <span role="status" className="font-semibold text-emerald-700">
               Copied!
