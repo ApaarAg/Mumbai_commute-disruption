@@ -29,7 +29,7 @@ export function overlapsTravelWindow(departure: number, buffer: number, start: n
     departure + buffer >= start + offset && departure - buffer < finish + offset
   );
 }
-const formatClock = (minutes: number) => {
+export const formatClock = (minutes: number) => {
   const n = ((minutes % 1440) + 1440) % 1440;
   const h = Math.floor(n / 60);
   return `${String(h % 12 || 12).padStart(2, '0')}:${String(n % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;

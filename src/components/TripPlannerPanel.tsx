@@ -23,6 +23,8 @@ import { areSameStation, SAME_STATION_ERROR } from '../utils/stationSelect';
 import { CROWD_DISCLAIMER, estimateCrowdComfort, type CrowdLevel } from '../utils/crowdComfort';
 import { COPY_ERROR_MESSAGE, copyTextToClipboard } from '../utils/clipboard';
 import { formatCommuteBrief } from '../utils/commuteBrief';
+import { suggestDepartureShift } from '../utils/shiftSuggestion';
+import { SmartShiftCard } from './SmartShiftCard';
 
 const CROWD_BADGE_CLASSES: Record<CrowdLevel, string> = {
   Low: 'bg-emerald-950/60 text-emerald-300 border-emerald-800',
@@ -76,6 +78,8 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
   const copyTimerRef = useRef<number | null>(null);
   const isMountedRef = useRef(true);
   const lastHandledStepNonceRef = useRef<number | null>(null);
+  const chooseRideHeadingRef = useRef<HTMLSpanElement | null>(null);
+  const pendingShiftRef = useRef<{ time: string; oldSchedules: ScheduleRow[] } | null>(null);
 
   useEffect(() => {
     if (!requestedStep || requestedStep.nonce === lastHandledStepNonceRef.current) return;
@@ -83,6 +87,20 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
     setPlannerStep(requestedStep.step);
     onStepRequestHandled?.();
   }, [requestedStep, onStepRequestHandled]);
+
+  // After a Smart Shift, select the train at the new time once the recalculated schedules arrive.
+  useEffect(() => {
+    const pending = pendingShiftRef.current;
+    if (!pending || schedules === pending.oldSchedules) return;
+    if (pending.time !== travelTime) {
+      pendingShiftRef.current = null;
+      return;
+    }
+    const shiftedTrip = schedules.find((sch) => sch.mode === 'Train' && sch.adjustedDeparture === pending.time);
+    if (!shiftedTrip) return;
+    pendingShiftRef.current = null;
+    onSelectTrip(shiftedTrip);
+  }, [schedules, travelTime, onSelectTrip]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -179,6 +197,23 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
   const adjustMinutes = (delta: number) => {
     const newMins = Math.max(300, Math.min(1410, currentSliderMin + delta));
     setTravelTime(sliderValToTime(newMins));
+  };
+
+  const shiftSuggestion = modeFilter === 'BEST' ? null : suggestDepartureShift(travelTime, origin, destination);
+
+  const handleShiftDeparture = (departureTime: string) => {
+    pendingShiftRef.current = { time: departureTime, oldSchedules: schedules };
+    setTravelTime(departureTime);
+    // The card disappears after a shift, so keep keyboard focus in this step.
+    chooseRideHeadingRef.current?.focus();
+  };
+
+  const handleLockPlan = () => {
+    // Until the shifted train is selected, selectedTrip still holds the old departure.
+    const isShiftPending = pendingShiftRef.current?.time === travelTime;
+    if (selectedTrip && !isShiftPending) setTravelTime(selectedTrip.adjustedDeparture);
+    setPlannerStep(3);
+    onLockPlan();
   };
 
   const baseMins = currentSliderMin;
@@ -386,7 +421,7 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
         {plannerStep === 2 && (
           <div className="space-y-4 animate-fadeIn pt-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-300">Select candidate departure for {travelTime}:</span>
+              <span ref={chooseRideHeadingRef} tabIndex={-1} className="text-xs font-bold text-slate-300">Select candidate departure for {travelTime}:</span>
               <button onClick={() => setPlannerStep(1)} className="text-xs text-indigo-400 font-bold hover:underline">← Back to Where & When</button>
             </div>
 
@@ -399,6 +434,10 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
                   <span>Selected travel time ({travelTime}) is near midnight cutoff (23:45–00:30 IST). Verify final connection before locking plan.</span>
                 </div>
               </div>
+            )}
+
+            {shiftSuggestion && (
+              <SmartShiftCard travelTime={travelTime} suggestion={shiftSuggestion} onShift={handleShiftDeparture} />
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -489,7 +528,7 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
             <p className="text-[10px] text-slate-400 leading-relaxed">{CROWD_DISCLAIMER}</p>
 
             <button
-              onClick={() => { if (selectedTrip) setTravelTime(selectedTrip.adjustedDeparture); setPlannerStep(3); onLockPlan(); }}
+              onClick={handleLockPlan}
               className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-bold text-xs shadow-lg transition-all flex items-center justify-center space-x-2"
             >
               <CheckCircle2 className="w-4 h-4" />
