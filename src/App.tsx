@@ -19,6 +19,7 @@ import { SLIDER_DEBOUNCE_MS, TEXT_DEBOUNCE_MS, useDebounce } from './hooks/useDe
 import { copyTextToClipboard } from './utils/clipboard';
 import { formatDebugSnapshotJson } from './utils/debugSnapshot';
 import { workspaceShortcut } from './utils/workspaceAccessibility';
+import { routeStatus } from './utils/routeStatus';
 import { areSameStation } from './utils/stationSelect';
 import { OverviewWorkbench } from './components/OverviewWorkbench';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -98,7 +99,18 @@ export default function App() {
     return () => window.removeEventListener('keydown', onWorkspaceKeyDown);
   }, [origin, destination]);
 
+  const messageTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(messageTimer.current), []);
+
+  const announce = (message: string, explicit = false) => {
+    window.clearTimeout(messageTimer.current);
+    // A deliberate repeat should be heard again. Automatic updates can settle first.
+    if (explicit) setAnnouncement('');
+    messageTimer.current = window.setTimeout(() => setAnnouncement(message), explicit ? 80 : 400);
+  };
+
   const handleAnalyze = async (focusResults = false) => {
+    window.clearTimeout(messageTimer.current);
     if (areSameStation(origin, destination)) {
       activeRequestRef.current?.abort();
       activeRequestRef.current = null;
@@ -127,6 +139,7 @@ export default function App() {
       });
       if (controller.signal.aborted || request !== latestRequest.current) return;
       setAnalysisResult(res);
+      announce(routeStatus(res), shouldScrollResultsRef.current);
       if (shouldScrollResultsRef.current) {
         shouldScrollResultsRef.current = false;
         setResultsFocusTrigger((n) => n + 1);
@@ -141,6 +154,7 @@ export default function App() {
     } catch (err) {
       if (controller.signal.aborted || request !== latestRequest.current) return;
       shouldScrollResultsRef.current = false;
+      announce('Route analysis failed. Please try again.', true);
       console.error(err);
     } finally {
       if (activeRequestRef.current === controller) {
@@ -329,6 +343,7 @@ export default function App() {
           <section id="workspace-panel-3" role="tabpanel" aria-labelledby="workspace-tab-3" tabIndex={0} hidden={activeView !== 3}>
           {activeView === 3 && (
             <SchedulesView
+              onFiltersReset={() => announce('Schedule filters cleared.', true)}
               schedules={analysisResult?.schedules || []}
               origin={origin}
               destination={destination}
@@ -341,6 +356,7 @@ export default function App() {
           <section id="workspace-panel-4" role="tabpanel" aria-labelledby="workspace-tab-4" tabIndex={0} hidden={activeView !== 4}>
           {activeView === 4 && analysisResult && (
             <DiffSimulatorView
+              onFiltersReset={() => announce('Disruption filters reset.', true)}
               analysisResult={analysisResult}
               selectedTimeShift={selectedTimeShift}
               onSelectTimeShift={(shift) => setSelectedTimeShift(shift)}
