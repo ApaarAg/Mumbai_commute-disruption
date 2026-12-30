@@ -37,7 +37,7 @@
   border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
- reduced-motion
+/* Respect reduced motion preferences. */
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse {
     animation: none;
@@ -46,6 +46,8 @@
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
 
 @page {
   size: auto;
@@ -70,6 +72,5 @@
     backdrop-filter: none !important;
     break-inside: avoid;
     page-break-inside: avoid;
- main
   }
 }
