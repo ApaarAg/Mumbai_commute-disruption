@@ -36,3 +36,14 @@
   backdrop-filter: blur(16px);
   border: 1px solid rgba(0, 0, 0, 0.08);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none;
+  }
+
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

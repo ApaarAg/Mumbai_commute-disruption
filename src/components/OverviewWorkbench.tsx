@@ -87,7 +87,8 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   useEffect(() => {
     if (!resultsFocusTrigger || resultsFocusTrigger === lastHandledTriggerRef.current || !analysisResult) return;
     lastHandledTriggerRef.current = resultsFocusTrigger;
-    resultsCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    resultsCardRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     resultsHeadingRef.current?.focus({ preventScroll: true });
   }, [resultsFocusTrigger, analysisResult]);
 
