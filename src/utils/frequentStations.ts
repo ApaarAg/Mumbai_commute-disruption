@@ -2,7 +2,11 @@ import { CORRIDOR_STATIONS } from '../data/mumbaiTransitData';
 
 const KEY = 'aura.frequent-stations.v1';
 const POPULAR_STATIONS = ['CSMT', 'Dadar', 'Andheri', 'Thane'];
-export const STATION_OPTIONS = [...new Set(Object.values(CORRIDOR_STATIONS).flat())];
+export const STATION_OPTIONS = [...new Set([
+  ...Object.values(CORRIDOR_STATIONS).flat(),
+  'BKC',
+  'Lokmanya Tilak Terminus',
+])];
 type Counts = Record<string, number>;
 type StationStorage = Pick<Storage, 'getItem' | 'setItem'>;
 

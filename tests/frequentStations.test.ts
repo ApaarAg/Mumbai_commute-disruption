@@ -32,3 +32,8 @@ test('localStorage failures never prevent analysis or in-memory suggestions', ()
   const counts = addStationAnalysis({}, ['Bhandup', 'Kurla'], blocked);
   assert.deepEqual(frequentStations(counts), ['Bhandup', 'Kurla', 'CSMT', 'Dadar']);
 });
+
+test('counts the extra destinations offered by the route planner', () => {
+  const stations = ['BKC', 'Lokmanya Tilak Terminus'];
+  assert.deepEqual(frequentStations(addStationAnalysis({}, stations, null)).slice(0, 2), stations);
+});
