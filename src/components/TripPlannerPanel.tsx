@@ -25,6 +25,9 @@ import { COPY_ERROR_MESSAGE, copyTextToClipboard } from '../utils/clipboard';
 import { formatCommuteBrief } from '../utils/commuteBrief';
 import { suggestDepartureShift } from '../utils/shiftSuggestion';
 import { SmartShiftCard } from './SmartShiftCard';
+import { analyzeTripTransfers } from '../engine/multiLegAnalyzer';
+import { formatClock, normalizeTimeInput } from '../services/commuteAnalyzer';
+import type { WeatherMode } from '../types/commute';
 
 const CROWD_BADGE_CLASSES: Record<CrowdLevel, string> = {
   Low: 'bg-emerald-950/60 text-emerald-300 border-emerald-800',
@@ -50,6 +53,7 @@ interface TripPlannerPanelProps {
   requestedStep?: { step: number; nonce: number } | null;
   onStepRequestHandled?: () => void;
   onLockPlan: () => void;
+  weatherMode?: WeatherMode;
 }
 
 export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
@@ -70,6 +74,7 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
   requestedStep = null,
   onStepRequestHandled,
   onLockPlan,
+  weatherMode = 'normal',
 }) => {
   const [plannerStep, setPlannerStep] = useState<number>(1);
   const [stationValidationError, setStationValidationError] = useState<string | null>(null);
@@ -263,6 +268,40 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
       stopByStop: [{ station: origin, timeOffsetMins: 0 }, { station: destination, timeOffsetMins: 45 }]
     }
   ];
+  const activeDeparture =
+    selectedTrip && travelTime.trim()
+      ? travelTime
+      : selectedTrip?.adjustedDeparture ?? travelTime;
+  const transferPlan = selectedTrip?.mode === 'Train'
+    ? analyzeTripTransfers({
+        origin,
+        destination,
+        routePath: selectedTrip.routePath,
+        crowdLevel:
+          estimateCrowdComfort(
+            { ...selectedTrip, adjustedDeparture: activeDeparture },
+            origin,
+            destination,
+          )?.level ?? 'Moderate',
+        weatherMode,
+        departureTime: activeDeparture,
+      })
+    : null;
+  const selectedDeparture = selectedTrip
+    ? normalizeTimeInput(activeDeparture)
+    : null;
+  const selectedDuration = selectedTrip?.adjustedDurationMins;
+  const estimatedJourneyMins =
+    typeof selectedDuration === 'number' &&
+    Number.isFinite(selectedDuration) &&
+    selectedDuration > 0 &&
+    transferPlan
+      ? selectedDuration + transferPlan.totalTransferBufferMins
+      : null;
+  const estimatedArrival =
+    selectedDeparture !== null && estimatedJourneyMins !== null
+      ? formatClock(selectedDeparture + estimatedJourneyMins)
+      : null;
 
   return (
     <div className="bg-[#111827]/80 backdrop-blur-xl rounded-3xl p-6 border border-slate-800 shadow-2xl space-y-6 print:bg-white print:backdrop-blur-none print:border-0 print:shadow-none print:rounded-none print:p-0 print:space-y-0">
@@ -550,6 +589,78 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
                 Your active trip (<strong className="text-white">{origin} → {destination} at {travelTime}</strong>) has been synchronized across the Interactive Map, Live Schedules, and Disruption Diff Simulator.
               </p>
             </div>
+
+            {transferPlan?.transferDetails.length ? (
+              <section
+                aria-label="Transfer Breakdown"
+                className="max-w-2xl mx-auto rounded-2xl border border-sky-800 bg-slate-950/70 p-4 text-left space-y-3 print:max-w-none print:mx-0 print:rounded-lg print:border-slate-200 print:bg-[#f8fafc] print:p-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-sky-200 print:text-[#0f172a]">
+                      Transfer Breakdown
+                    </h3>
+                    <p className="mt-1 text-[11px] text-slate-400 print:text-slate-600">
+                      {transferPlan.routeProvenance === 'confirmed'
+                        ? 'Transfer details from confirmed service route metadata.'
+                        : 'Corridor path inferred from trip endpoints; this is not a confirmed train itinerary.'}
+                    </p>
+                  </div>
+                  <span className="rounded-full border border-sky-800 bg-sky-950/60 px-2.5 py-1 text-[11px] font-bold text-sky-200 print:border-slate-300 print:bg-white print:text-[#0f172a]">
+                    Total transfer buffer: {transferPlan.totalTransferBufferMins} mins
+                  </span>
+                </div>
+                <ol className="space-y-2">
+                  {transferPlan.transferDetails.map((transfer, index) => {
+                    const adjustments = [
+                      transfer.crowdAdjustmentMins > 0 &&
+                        `+${transfer.crowdAdjustmentMins} min crowd`,
+                      transfer.peakAdjustmentMins > 0 &&
+                        `+${transfer.peakAdjustmentMins} min peak`,
+                      transfer.weatherAdjustmentMins > 0 &&
+                        `+${transfer.weatherAdjustmentMins} min weather`,
+                    ].filter(Boolean);
+                    return (
+                      <li
+                        key={`${transfer.hub}-${transfer.fromLine}-${transfer.toLine}-${index}`}
+                        className="rounded-xl border border-slate-800 bg-[#0b0f19] p-3 print:border-slate-200 print:bg-white"
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                          <span className="text-xs font-bold text-white print:text-[#0f172a]">
+                            {transfer.hub}
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-300 print:text-slate-700">
+                            {transfer.fromLine} → {transfer.toLine}
+                          </span>
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                          <span className="text-slate-400 print:text-slate-600">
+                            Base walking time: {transfer.baseWalkingMins} min
+                            {adjustments.length > 0
+                              ? ` · ${adjustments.join(' · ')}`
+                              : ' · No crowd, peak, or weather adjustment'}
+                          </span>
+                          <span className="font-bold text-sky-200 print:text-[#0f172a]">
+                            {transfer.totalMins} min
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+                {estimatedJourneyMins !== null && (
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-slate-800 pt-3 text-xs print:border-slate-200">
+                    <span className="font-semibold text-slate-200 print:text-[#0f172a]">
+                      Overall journey ETA (ride + transfers)
+                    </span>
+                    <span className="font-mono font-bold text-white print:text-[#0f172a]">
+                      {estimatedJourneyMins} mins
+                      {estimatedArrival ? ` · arrival approx. ${estimatedArrival}` : ''}
+                    </span>
+                  </div>
+                )}
+              </section>
+            ) : null}
 
             {/* Print-only ticket header */}
             <header className="hidden print:flex items-start justify-between gap-4 border-b border-slate-200 pb-4">

@@ -240,6 +240,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
           onSelectTrip={onSelectTrip}
           requestedStep={requestedStep}
           onStepRequestHandled={onStepRequestHandled}
+          weatherMode={weatherMode}
           onLockPlan={() => onAnalyze()}
         />
       </section>
