@@ -11,7 +11,7 @@
                     "start":  "tsx server.ts",
                     "clean":  "rm -rf dist server.js",
                     "lint":  "tsc --noEmit",
-                        "check:i18n": "node scripts/check-translations.mjs"
+                        "check:i18n": "node scripts/check-i18n.mjs"
                 },
     "dependencies":  {
                          "@google/genai":  "^2.4.0",
