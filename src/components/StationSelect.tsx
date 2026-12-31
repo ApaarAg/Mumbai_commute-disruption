@@ -12,6 +12,7 @@ import {
   scrollActiveOptionIntoView,
 } from '../utils/stationSelect';
 import { useOutsideClick } from '../hooks/useOutsideClick';
+import { useI18n } from '../i18n/I18nContext';
 
 export interface StationSelectProps {
   id: string;
@@ -28,10 +29,12 @@ export const StationSelect: React.FC<StationSelectProps> = ({
   value,
   options,
   onChange,
-  placeholder = 'Select or search station...',
+  placeholder,
   defaultOpen = false,
   quickPicks = [],
 }) => {
+  const { t } = useI18n();
+  const resolvedPlaceholder = placeholder ?? t('planner.fields.stationPlaceholder');
   const [isOpen, setIsOpen] = useState<boolean>(defaultOpen);
   const [isFiltering, setIsFiltering] = useState<boolean>(false);
   const [query, setQuery] = useState<string>('');
@@ -193,7 +196,7 @@ export const StationSelect: React.FC<StationSelectProps> = ({
         <span className="truncate">{station}</span>
         {matchedAlias && (
           <span className="ml-2 shrink-0 text-[10px] text-slate-400">
-            Matched: {matchedAlias.toUpperCase()}
+            {t('planner.fields.matchedAlias', { alias: matchedAlias.toUpperCase() })}
           </span>
         )}
         {isSelected && <Check className="w-3.5 h-3.5 text-[#2563EB] shrink-0 ml-2" />}
@@ -215,7 +218,7 @@ export const StationSelect: React.FC<StationSelectProps> = ({
           aria-activedescendant={activeOptionId}
           autoComplete="off"
           value={displayValue}
-          placeholder={placeholder}
+          placeholder={resolvedPlaceholder}
           onFocus={() => {
             if (!isOpen) openDropdown();
           }}
@@ -235,8 +238,8 @@ export const StationSelect: React.FC<StationSelectProps> = ({
         {hasInputText && (
           <button
             type="button"
-            aria-label="Clear station search"
-            title="Clear search"
+            aria-label={t('planner.fields.clearSearchAria')}
+            title={t('planner.fields.clearSearchTitle')}
             onMouseDown={(event) => event.preventDefault()}
             onClick={handleClear}
             className="absolute right-8 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
@@ -247,7 +250,7 @@ export const StationSelect: React.FC<StationSelectProps> = ({
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Toggle station list"
+          aria-label={t('planner.fields.toggleListAria')}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             if (isOpen) {
@@ -268,18 +271,18 @@ export const StationSelect: React.FC<StationSelectProps> = ({
           ref={listRef}
           id={listboxId}
           role="listbox"
-          aria-label="Stations"
+          aria-label={t('planner.fields.stationsListboxAria')}
           className="station-dropdown-list absolute left-0 right-0 z-30 mt-1.5 max-h-[min(240px,40vh)] overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
         >
           {visibleOptions.length === 0 ? (
             <li role="status" aria-live="polite" className="px-3.5 py-2.5 text-xs text-slate-500">
-              No matching stations found
+              {t('planner.fields.noStationsFound')}
             </li>
           ) : (
             <>
               {frequent.length > 0 && (
                 <li role="presentation" className="border-b border-slate-100 px-3 py-2">
-                  <span id={`${id}-frequent`} className="text-xs font-semibold text-slate-600">Frequent stations</span>
+                  <span id={`${id}-frequent`} className="text-xs font-semibold text-slate-600">{t('planner.fields.frequentStations')}</span>
                   <ul role="group" aria-labelledby={`${id}-frequent`} className="mt-1 flex flex-wrap gap-1.5">
                     {frequent.map((station, index) => renderOption(station, index, true))}
                   </ul>
