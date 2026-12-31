@@ -23,6 +23,7 @@ import { routeStatus } from './utils/routeStatus';
 import { areSameStation } from './utils/stationSelect';
 import { OverviewWorkbench } from './components/OverviewWorkbench';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { InstallBanner } from './components/InstallBanner';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
 
 // Secondary tabs load on first visit; the Route Workbench stays in the main bundle.
@@ -392,6 +393,8 @@ function AppShell() {
           </Suspense>
           </ErrorBoundary>
         </main>
+
+        <InstallBanner />
 
         <footer className="max-w-[1440px] w-full mx-auto px-6 pb-6 flex items-center justify-end gap-3 text-xs text-slate-500 print:hidden">
           {debugCopied && (

@@ -25,6 +25,12 @@
       }
     }
   },
+  "install": {
+    "title": "AURA इंस्टॉल करें",
+    "description": "होम स्क्रीन से सीधे व्यवधान की जानकारी देखें।",
+    "action": "इंस्टॉल करें",
+    "dismiss": "अभी नहीं"
+  },
   "language": {
     "switcherLabel": "भाषा चुनें",
     "en": "EN",
