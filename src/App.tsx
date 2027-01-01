@@ -29,9 +29,13 @@ import {
 } from './utils/workbenchReset';
 import { OverviewWorkbench } from './components/OverviewWorkbench';
 import { ErrorBoundary } from './components/ErrorBoundary';
+ feat/207-pwa-install
+import { InstallBanner } from './components/InstallBanner';
+
  feat/131-smart-shift-suggestion
 import { UndoToast } from './components/UndoToast';
 
+ main
 import { I18nProvider, useI18n } from './i18n/I18nContext';
  main
 
@@ -474,6 +478,8 @@ function AppShell() {
           </Suspense>
           </ErrorBoundary>
         </main>
+
+        <InstallBanner />
 
         <footer className="max-w-[1440px] w-full mx-auto px-6 pb-6 flex items-center justify-end gap-3 text-xs text-slate-500 print:hidden">
           {debugCopied && (

@@ -25,6 +25,12 @@
       }
     }
   },
+  "install": {
+    "title": "AURA इन्स्टॉल करा",
+    "description": "होम स्क्रीनवरून थेट व्यत्ययांची माहिती पाहा.",
+    "action": "इन्स्टॉल करा",
+    "dismiss": "आता नको"
+  },
   "language": {
     "switcherLabel": "भाषा निवड",
     "en": "EN",
