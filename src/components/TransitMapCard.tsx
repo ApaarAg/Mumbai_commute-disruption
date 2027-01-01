@@ -7,6 +7,7 @@ import React from 'react';
 import { Train, Bus, AlertTriangle, Clock } from 'lucide-react';
 import { SCHEMATIC_NODES, CORRIDOR_LINES } from '../data/mumbaiTransitData';
 import { ScheduleRow, MapSegmentAlert } from '../types/commute';
+import { formatCount } from '../utils/formatCount';
 
 interface TransitMapCardProps {
   origin: string;
@@ -184,7 +185,7 @@ export const TransitMapCard: React.FC<TransitMapCardProps> = ({
             <Clock className="w-4 h-4 text-sky-600" />
             <span>Upcoming Train & BEST Bus Schedule ({travelTime})</span>
           </h2>
-          <span className="text-xs text-slate-500 font-semibold">{schedules.length} departures</span>
+          <span className="text-xs text-slate-500 font-semibold">{formatCount(schedules.length, 'departure', 'departures')}</span>
         </div>
 
         <div className="space-y-2 max-h-64 overflow-y-auto pr-1">

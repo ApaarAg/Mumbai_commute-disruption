@@ -1,8 +1,7 @@
- feat/20-station-access-advisories
-import type { AnalysisResult, ScheduleRow, CommuteModeFilter, SeverityType, CorridorType, StationAccessAdvisory } from '../types/commute';
-
-import type { AnalysisResult, ScheduleRow, CommuteModeFilter, SeverityType, CorridorType, BestBusRoute, FeederAssessment } from '../types/commute';
-
+import type { AnalysisResult, AnalyzeApiError, ScheduleRow, CommuteModeFilter, SeverityType, CorridorType, StationAccessAdvisory, BestBusRoute, FeederAssessment, TrackType, DirectionType, WeatherMode } from '../types/commute';
+import { formatCount } from '../utils/formatCount';
+import { assessWaterloggingRisk, monsoonDelayMins, normalizeWeatherMode, type WaterloggingAssessment } from './waterloggingRisk';
+import type { WaterloggingHotspot } from '../data/waterloggingHotspots';
 import { BEST_BUS_ROUTES, CORRIDOR_STATIONS, SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK } from '../data/mumbaiTransitData';
 
 export { CORRIDOR_STATIONS, SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK };
@@ -30,7 +29,7 @@ export function overlapsTravelWindow(departure: number, buffer: number, start: n
     departure + buffer >= start + offset && departure - buffer < finish + offset
   );
 }
-const formatClock = (minutes: number) => {
+export const formatClock = (minutes: number) => {
   const n = ((minutes % 1440) + 1440) % 1440;
   const h = Math.floor(n / 60);
   return `${String(h % 12 || 12).padStart(2, '0')}:${String(n % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
@@ -151,6 +150,8 @@ function getStationAccessAdvisories(
   }));
 }
 
+const ADVISORY_DELAY_MINS = 25;
+
 const ROUTE_PEAK_BUFFERS: Record<string, number> = {
   '398 Ltd': 12,
   '496 Ltd': 16,
@@ -203,7 +204,91 @@ export function assessBestFeeders(origin: string, destination: string, routes: B
   return ranked;
 }
 
-export interface AnalyzeInput { origin: string; destination: string; departure_time: string; buffer_minutes?: number; mode?: CommuteModeFilter; advisories_text?: string; tone?: 'casual' | 'formal'; }
+/** Layers the static hotspot estimate on top of the advisory-based result. */
+function applyMonsoonRisk(result: AnalysisResult, request: AnalyzeInput, dep: number, impacted: boolean, risk: WaterloggingAssessment, weatherMode: WeatherMode): AnalysisResult {
+  if (!risk.hotspots.length) {
+    return { ...result, monsoon: { ...risk, addedDelayMins: 0, weatherMode }, explanation: `${result.explanation} Rain Mode: no mapped waterlogging hotspot applies to this trip.` };
+  }
+  const advisoryDelay = impacted ? ADVISORY_DELAY_MINS : 0;
+  const hotspotDelay = monsoonDelayMins(0, risk.multiplier, weatherMode);
+  const selectedDelay = monsoonDelayMins(advisoryDelay, risk.multiplier, weatherMode);
+  // Leave early enough to absorb the hotspot delay, on top of the usual 20-minute shift.
+  const earlierBy = 20 + Math.ceil(hotspotDelay / 5) * 5;
+
+  const timeShifts = result.timeShifts.map((shift, i) => {
+    const offsetMinutes = i === 0 ? -earlierBy : shift.offsetMinutes;
+    const delayMins = i === 1 ? selectedDelay : hotspotDelay;
+    return {
+      ...shift,
+      label: i === 0 ? `Leave ${earlierBy} mins earlier` : shift.label,
+      offsetMinutes,
+      departureTime: formatClock(dep + offsetMinutes),
+      arrivalTime: formatClock(dep + offsetMinutes + 50 + delayMins),
+      delayMins,
+      status: shift.status === 'Hits Block' ? shift.status : 'Minor Impact' as const,
+      isBestWindow: i === 0,
+    };
+  });
+
+  // Only rail legs that pass a track hotspot run slower; road-access flooding does not change train running time.
+  const railExtra = risk.affectsRail ? selectedDelay - advisoryDelay : 0;
+  const names = risk.hotspots.map(h => h.name).join(', ');
+  const modeLabel = weatherMode === 'light_rain' ? 'Light Rain' : 'Heavy Rain / Waterlogging';
+  const note = `Estimated waterlogging risk (${modeLabel}) near ${names} (${risk.multiplier}x). Static hotspot data, not a live flood report.`;
+  const departure = timeShifts[0].departureTime;
+  const ping = `Commute ${request.origin} to ${request.destination}: ${note} Suggested departure ${departure}.`;
+
+  const reroutes = result.reroutes
+    .map(option => option.type === 'Train' && railExtra > 0
+      ? {
+          ...option,
+          travelTimeMins: option.travelTimeMins + railExtra,
+          delayMins: option.delayMins + railExtra,
+          disruptionExposure: 'Medium' as const,
+          tradeOff: `${option.tradeOff} (+${railExtra}m monsoon delay)`,
+        }
+      : option)
+    .sort((a, b) => a.travelTimeMins - b.travelTimeMins);
+
+  return {
+    ...result,
+    monsoon: { ...risk, addedDelayMins: selectedDelay - advisoryDelay, weatherMode },
+    verdict: impacted ? result.verdict : 'MINOR DELAY',
+    estimatedDelay: `+${selectedDelay}m`,
+    explanation: `${result.explanation} ${note}`,
+    alternativeAction: `${result.alternativeAction} Rain Mode: leave at ${departure}.`,
+    timeShifts,
+    schedules: result.schedules.map(row => row.mode === 'Train' && railExtra > 0 && row.status !== 'Cancelled'
+      ? { ...row, status: 'Delayed', adjustedDurationMins: row.adjustedDurationMins + railExtra, statusNote: 'Estimated monsoon waterlogging delay' }
+      : row),
+    reroutes,
+    statusPingMessage: { casual: ping, formal: ping },
+  };
+}
+
+const parseAdvisoryDirection = (text: string): DirectionType => {
+  const t = text.toLowerCase();
+  if (/\bup\b|towards\s+(?:csmt|churchgate)/i.test(t)) return 'UP';
+  if (/\bdown\b|\bdn\b|towards\s+(?:kalyan|virar|panvel|thane|borivali)/i.test(t)) return 'DOWN';
+  return 'BOTH';
+};
+
+const parseAdvisoryTrackType = (text: string): TrackType => {
+  const hasFast = /\bfast\b/i.test(text);
+  const hasSlow = /\bslow\b/i.test(text);
+  if (hasFast && !hasSlow) return 'FAST';
+  if (hasSlow && !hasFast) return 'SLOW';
+  return 'ALL';
+};
+
+export function inferTripDirection(origin: string, destination: string, corridor: CorridorType): DirectionType {
+  const origIdx = stationIndex(origin, corridor);
+  const destIdx = stationIndex(destination, corridor);
+  if (origIdx < 0 || destIdx < 0 || origIdx === destIdx) return 'BOTH';
+  return destIdx < origIdx ? 'UP' : 'DOWN';
+}
+
+export interface AnalyzeInput { origin: string; destination: string; departure_time: string; buffer_minutes?: number; mode?: CommuteModeFilter; trackPreference?: TrackType; advisories_text?: string; tone?: 'casual' | 'formal'; rain_mode?: boolean; weather_mode?: WeatherMode; hotspots?: WaterloggingHotspot[]; }
 export function analyzeCommuteLocal(request: AnalyzeInput): AnalysisResult {
   if (request.origin.trim().toLowerCase() === request.destination.trim().toLowerCase()) {
     throw new Error('origin and destination must be different');
@@ -214,6 +299,7 @@ export function analyzeCommuteLocal(request: AnalyzeInput): AnalysisResult {
   if (!Number.isInteger(buffer) || buffer < 0 || buffer > 240) throw new Error('buffer_minutes must be an integer from 0 to 240');
   const mode = request.mode ?? 'All';
   const raw = request.advisories_text?.trim() || SUNDAY_MEGA_BLOCK_PACK;
+  const trackPref = request.trackPreference ?? 'ALL';
   const chunks = raw.split(/\n\s*\n|\n?---\n?/).map(s => s.trim()).filter(Boolean);
   const matchedAlerts: AnalysisResult['matchedAlerts'] = [];
   const filteredAlerts: AnalysisResult['filteredAlerts'] = [];
@@ -223,7 +309,9 @@ export function analyzeCommuteLocal(request: AnalyzeInput): AnalysisResult {
   const routeCorridors = new Set(sharedCorridors.length ? sharedCorridors : [...originCorridors, ...destinationCorridors]);
   for (const [i, text] of chunks.entries()) {
     const corridor = inferCorridor(text), window = extractWindow(text), segment = segmentFor(text);
-    const item = { id: `adv-${i + 1}`, rawText: text, corridor, severity: inferSeverity(text), affectedSegment: segment ?? { from: '', to: '' }, timeWindow: { start: window?.start ?? '', end: window?.end ?? '', isSpecified: Boolean(window) }, summary: text.slice(0, 120) };
+    const direction = parseAdvisoryDirection(text);
+    const trackType = parseAdvisoryTrackType(text);
+    const item = { id: `adv-${i + 1}`, rawText: text, corridor, severity: inferSeverity(text), trackType, direction, affectedSegment: segment ?? { from: '', to: '' }, timeWindow: { start: window?.start ?? '', end: window?.end ?? '', isSpecified: Boolean(window) }, summary: text.slice(0, 120) };
     let reason: string | null = null;
     if (window) {
       const a = normalizeTimeInput(window.start), b = normalizeTimeInput(window.end);
@@ -232,6 +320,13 @@ export function analyzeCommuteLocal(request: AnalyzeInput): AnalysisResult {
     }
     if (!reason && mode === 'Train' && corridor === 'BEST' || !reason && mode === 'BEST' && corridor !== 'BEST') reason = 'Different Corridor';
     if (!reason && corridor !== 'BEST' && routeCorridors.size && !routeCorridors.has(corridor)) reason = 'Different Corridor';
+    if (!reason && corridor !== 'BEST' && direction !== 'BOTH') {
+      const tripDir = inferTripDirection(request.origin, request.destination, corridor);
+      if (tripDir !== 'BOTH' && tripDir !== direction) reason = 'Reverse Direction';
+    }
+    if (!reason && trackPref !== 'ALL' && trackType !== 'ALL' && trackType !== trackPref) {
+      reason = 'Other Track';
+    }
     if (!reason && segment && request.destination) {
       const fromIdx = stationIndex(segment.from, corridor), toIdx = stationIndex(segment.to, corridor);
       const originIdx = stationIndex(request.origin, corridor), destIdx = stationIndex(request.destination, corridor);
@@ -245,7 +340,11 @@ export function analyzeCommuteLocal(request: AnalyzeInput): AnalysisResult {
     else matchedAlerts.push({ ...item, isRelevant: true, matchReason: `${corridor} corridor and travel window match ${request.origin} → ${request.destination}` });
   }
   const impacted = matchedAlerts.length > 0;
-  const timeShifts = [-20, 0, 20, 45].map((offset, i) => ({ label: ['Leave 20 mins earlier', 'Leave at selected time', 'Leave 20 mins later', 'Leave 45 mins later'][i], offsetMinutes: offset, departureTime: formatClock(dep + offset), arrivalTime: formatClock(dep + offset + 50 + (impacted && i === 1 ? 25 : 0)), delayMins: impacted && i === 1 ? 25 : 0, status: impacted && i === 1 ? 'Hits Block' as const : 'Avoids Block' as const, isBestWindow: false }));
+  const weatherMode = normalizeWeatherMode(request.weather_mode, request.rain_mode);
+  const risk = weatherMode !== 'normal'
+    ? assessWaterloggingRisk(request.origin, request.destination, mode, request.hotspots, weatherMode)
+    : null;
+  const timeShifts = [-20, 0, 20, 45].map((offset, i) => ({ label: ['Leave 20 mins earlier', 'Leave at selected time', 'Leave 20 mins later', 'Leave 45 mins later'][i], offsetMinutes: offset, departureTime: formatClock(dep + offset), arrivalTime: formatClock(dep + offset + 50 + (impacted && i === 1 ? ADVISORY_DELAY_MINS : 0)), delayMins: impacted && i === 1 ? ADVISORY_DELAY_MINS : 0, status: impacted && i === 1 ? 'Hits Block' as const : 'Avoids Block' as const, isBestWindow: false }));
   const best = timeShifts.find(o => o.status === 'Avoids Block') ?? timeShifts[0]; best.isBestWindow = true;
   const schedules: ScheduleRow[] = [];
   if (mode !== 'BEST') for (let i = 0; i < 4; i++) {
@@ -276,23 +375,137 @@ export function analyzeCommuteLocal(request: AnalyzeInput): AnalysisResult {
     dep,
     buffer,
   );
+  const fastBlocked = matchedAlerts.some(a => a.trackType === 'FAST');
   const verdict = impacted ? 'REROUTE NEEDED' as const : 'NO IMPACT' as const;
   const ping = impacted ? `Commute ${request.origin} to ${request.destination}: disruption detected. Consider a reroute.` : `Commute ${request.origin} to ${request.destination}: no matching disruption found.`;
- feat/20-station-access-advisories
-  return { verdict, stationAccessAdvisories, estimatedDelay: impacted ? '+25m' : '0 mins', matchedCount: matchedAlerts.length, filteredCount: filteredAlerts.length, explanation: impacted ? `${matchedAlerts.length} advisory matches the route and departure window.` : 'No advisory matches this route and departure window.', alternativeAction: impacted ? 'Consider Fast Local or a BEST alternative.' : 'Proceed as planned.', matchedAlerts, filteredAlerts, schedules, mapAlerts: matchedAlerts.map(a => ({ from: a.affectedSegment.from, to: a.affectedSegment.to, corridor: a.corridor, severity: a.severity })), timeShifts, reroutes: rerouteOptions, statusPingMessage: { casual: ping, formal: ping }, engineMode: 'Backend API' };
-
-  return { verdict, estimatedDelay: impacted ? '+25m' : '0 mins', matchedCount: matchedAlerts.length, filteredCount: filteredAlerts.length, explanation: impacted ? `${matchedAlerts.length} advisory matches the route and departure window.` : 'No advisory matches this route and departure window.', alternativeAction: impacted ? 'Consider Fast Local or a BEST alternative.' : 'Proceed as planned.', matchedAlerts, filteredAlerts, schedules, mapAlerts: matchedAlerts.map(a => ({ from: a.affectedSegment.from, to: a.affectedSegment.to, corridor: a.corridor, severity: a.severity })), timeShifts, reroutes: rerouteOptions, feederRoutes, statusPingMessage: { casual: ping, formal: ping }, engineMode: 'Backend API' };
-
+  const result: AnalysisResult = { verdict, stationAccessAdvisories, estimatedDelay: impacted ? `+${ADVISORY_DELAY_MINS}m` : '0 mins', matchedCount: matchedAlerts.length, filteredCount: filteredAlerts.length, explanation: impacted ? `${formatCount(matchedAlerts.length, 'advisory matches', 'advisories match')} the route and departure window.` : 'No advisory matches this route and departure window.', alternativeAction: impacted ? (fastBlocked ? 'Fast track blocked — divert to Slow line or BEST alternative.' : 'Consider Fast Local or a BEST alternative.') : 'Proceed as planned.', matchedAlerts, filteredAlerts, schedules, mapAlerts: matchedAlerts.map(a => ({ from: a.affectedSegment.from, to: a.affectedSegment.to, corridor: a.corridor, severity: a.severity })), timeShifts, reroutes: rerouteOptions, feederRoutes, statusPingMessage: { casual: ping, formal: ping }, engineMode: 'Backend API' };
+  return risk ? applyMonsoonRisk(result, request, dep, impacted, risk, weatherMode) : result;
 }
 
-export async function analyzeCommuteClient(input: { origin: string; destination: string; travelTime: string; bufferMinutes: number; modeFilter: CommuteModeFilter; advisoriesText: string; tone: 'casual' | 'formal'; useBackend: boolean; backendBaseUrl: string }): Promise<AnalysisResult> {
-  const payload = { origin: input.origin, destination: input.destination, departure_time: input.travelTime, buffer_minutes: input.bufferMinutes, mode: input.modeFilter, advisories_text: input.advisoriesText, tone: input.tone };
+function extractSafeErrorDetail(bodyText?: string): string | null {
+  if (!bodyText) return null;
+  try {
+    const parsed = JSON.parse(bodyText);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const raw = typeof (parsed as Record<string, unknown>).error === 'string'
+      ? (parsed as Record<string, unknown>).error as string
+      : typeof (parsed as Record<string, unknown>).message === 'string'
+        ? (parsed as Record<string, unknown>).message as string
+        : '';
+    const detail = raw.trim();
+    if (!detail || detail.length > 160 || detail.startsWith('{') || detail.startsWith('[')) return null;
+    return detail;
+  } catch {
+    return null;
+  }
+}
+
+export function mapAnalyzeHttpError(status: number, bodyText?: string): AnalyzeApiError {
+  if (status === 400) {
+    const detail = extractSafeErrorDetail(bodyText);
+    return {
+      status,
+      kind: 'validation',
+      message: detail ?? 'Invalid commute input — check your stations, time, and advisories, then try again.',
+      retryable: false,
+    };
+  }
+  if (status === 429) {
+    return {
+      status,
+      kind: 'rate-limit',
+      message: 'Too many requests — please wait a moment and retry.',
+      retryable: true,
+    };
+  }
+  if (status === 503) {
+    return {
+      status,
+      kind: 'server',
+      message: 'Analysis service is temporarily unavailable — showing local results.',
+      retryable: true,
+    };
+  }
+  if (status >= 500) {
+    return {
+      status,
+      kind: 'server',
+      message: 'Server error while analyzing commute — showing local results.',
+      retryable: true,
+    };
+  }
+  return {
+    status,
+    kind: 'server',
+    message: `Analysis service returned an unexpected error (HTTP ${status}) — showing local results.`,
+    retryable: true,
+  };
+}
+
+function isValidAnalyzePayload(data: unknown): data is Record<string, any> {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+  const record = data as Record<string, unknown>;
+  return (
+    Array.isArray(record.matched_alerts) &&
+    Array.isArray(record.filtered_noise) &&
+    Array.isArray(record.time_shift_options) &&
+    Array.isArray(record.reroute_options)
+  );
+}
+
+export async function analyzeCommuteClient(input: { origin: string; destination: string; travelTime: string; bufferMinutes: number; modeFilter: CommuteModeFilter; advisoriesText: string; tone: 'casual' | 'formal'; useBackend: boolean; backendBaseUrl: string; signal?: AbortSignal; rainMode?: boolean; weatherMode?: WeatherMode }): Promise<AnalysisResult> {
+  const weatherMode = normalizeWeatherMode(input.weatherMode, input.rainMode);
+  const payload = { origin: input.origin, destination: input.destination, departure_time: input.travelTime, buffer_minutes: input.bufferMinutes, mode: input.modeFilter, advisories_text: input.advisoriesText, tone: input.tone, rain_mode: weatherMode !== 'normal', weather_mode: weatherMode };
+  let apiError: AnalyzeApiError | undefined;
   if (input.useBackend) try {
-    const response = await fetch(`${input.backendBaseUrl.replace(/\/+$/, '')}/api/analyze`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    if (!response.ok) throw new Error(`API returned ${response.status}`);
-    return normalizeApiResult(await response.json());
-  } catch (error) { console.warn('Backend unavailable; using local analyzer.', error); }
-  return { ...analyzeCommuteLocal({ ...payload }), engineMode: input.useBackend ? 'fallback' : 'Client Preview' };
+    const response = await fetch(`${input.backendBaseUrl.replace(/\/+$/, '')}/api/analyze`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: input.signal });
+    if (!response.ok) {
+      const bodyText = await response.text().catch(() => '');
+      apiError = mapAnalyzeHttpError(response.status, bodyText);
+      console.warn('Backend unavailable; using local analyzer.', apiError.message);
+      return { ...analyzeCommuteLocal({ ...payload }), engineMode: 'fallback', apiError };
+    }
+    const rawText = await response.text();
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      apiError = {
+        status: response.status,
+        kind: 'malformed',
+        message: 'Received an unexpected response from the analysis service — showing local results.',
+        retryable: true,
+      };
+      console.warn('Backend unavailable; using local analyzer.', apiError.message);
+      return { ...analyzeCommuteLocal({ ...payload }), engineMode: 'fallback', apiError };
+    }
+    if (!isValidAnalyzePayload(parsed)) {
+      apiError = {
+        status: response.status,
+        kind: 'malformed',
+        message: 'Received an unexpected response from the analysis service — showing local results.',
+        retryable: true,
+      };
+      console.warn('Backend unavailable; using local analyzer.', apiError.message);
+      return { ...analyzeCommuteLocal({ ...payload }), engineMode: 'fallback', apiError };
+    }
+    const result = normalizeApiResult(parsed);
+    if (payload.rain_mode && !result.monsoon) {
+      console.warn('Backend unavailable; using local analyzer.', 'API does not support Monsoon / Rain Mode');
+      return { ...analyzeCommuteLocal({ ...payload }), engineMode: 'fallback' };
+    }
+    return result;
+  } catch (error) {
+    if (input.signal?.aborted) throw error;
+    apiError = {
+      status: null,
+      kind: 'network',
+      message: 'Unable to reach the analysis service — showing local results.',
+      retryable: true,
+    };
+    console.warn('Backend unavailable; using local analyzer.', error);
+  }
+  return { ...analyzeCommuteLocal({ ...payload }), engineMode: input.useBackend ? 'fallback' : 'Client Preview', ...(apiError ? { apiError } : {}) };
 }
 function normalizeApiResult(data: any): AnalysisResult {
   return { ...data, matchedAlerts: data.matched_alerts, filteredAlerts: data.filtered_noise, timeShifts: data.time_shift_options, reroutes: data.reroute_options, statusPingMessage: { casual: data.status_ping?.casual ?? data.status_ping, formal: data.status_ping?.formal ?? data.status_ping }, mapAlerts: data.map_alerts ?? [], engineMode: 'Backend API' };
