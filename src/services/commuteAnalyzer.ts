@@ -4,6 +4,8 @@ import { assessWaterloggingRisk, monsoonDelayMins, normalizeWeatherMode, type Wa
 import type { WaterloggingHotspot } from '../data/waterloggingHotspots';
 import { BEST_BUS_ROUTES, CORRIDOR_STATIONS, SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK } from '../data/mumbaiTransitData';
 
+import { uniqueIncidents } from '../utils/advisories.js';
+
 export { CORRIDOR_STATIONS, SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK };
 export const QUICK_PRESETS = [
   { label: 'Sunday Mega-Block Test: Bhandup → CSMT', origin: 'Bhandup', destination: 'CSMT', time: '12:30 PM', packet: SUNDAY_MEGA_BLOCK_PACK },
@@ -301,7 +303,7 @@ export function analyzeCommuteLocal(request: AnalyzeInput): AnalysisResult {
   const raw = request.advisories_text?.trim() || SUNDAY_MEGA_BLOCK_PACK;
   const trackPref = request.trackPreference ?? 'ALL';
   const chunks = raw.split(/\n\s*\n|\n?---\n?/).map(s => s.trim()).filter(Boolean);
-  const matchedAlerts: AnalysisResult['matchedAlerts'] = [];
+  const relevant: AnalysisResult['matchedAlerts'] = [];
   const filteredAlerts: AnalysisResult['filteredAlerts'] = [];
   const originCorridors = stationCorridors.get(request.origin.toLowerCase()) ?? [];
   const destinationCorridors = stationCorridors.get(request.destination.toLowerCase()) ?? [];
@@ -337,8 +339,9 @@ export function analyzeCommuteLocal(request: AnalyzeInput): AnalysisResult {
       }
     }
     if (reason) filteredAlerts.push({ ...item, ignoreReason: reason });
-    else matchedAlerts.push({ ...item, isRelevant: true, matchReason: `${corridor} corridor and travel window match ${request.origin} → ${request.destination}` });
+    else relevant.push({ ...item, isRelevant: true, matchReason: `${corridor} corridor and travel window match ${request.origin} → ${request.destination}` });
   }
+  const matchedAlerts = uniqueIncidents(relevant);
   const impacted = matchedAlerts.length > 0;
   const weatherMode = normalizeWeatherMode(request.weather_mode, request.rain_mode);
   const risk = weatherMode !== 'normal'
@@ -508,7 +511,8 @@ export async function analyzeCommuteClient(input: { origin: string; destination:
   return { ...analyzeCommuteLocal({ ...payload }), engineMode: input.useBackend ? 'fallback' : 'Client Preview', ...(apiError ? { apiError } : {}) };
 }
 function normalizeApiResult(data: any): AnalysisResult {
-  return { ...data, matchedAlerts: data.matched_alerts, filteredAlerts: data.filtered_noise, timeShifts: data.time_shift_options, reroutes: data.reroute_options, statusPingMessage: { casual: data.status_ping?.casual ?? data.status_ping, formal: data.status_ping?.formal ?? data.status_ping }, mapAlerts: data.map_alerts ?? [], engineMode: 'Backend API' };
+  const matchedAlerts = uniqueIncidents<AnalysisResult['matchedAlerts'][number]>(data.matched_alerts);
+  return { ...data, matchedAlerts, matchedCount: matchedAlerts.length, filteredAlerts: data.filtered_noise, timeShifts: data.time_shift_options, reroutes: data.reroute_options, statusPingMessage: { casual: data.status_ping?.casual ?? data.status_ping, formal: data.status_ping?.formal ?? data.status_ping }, mapAlerts: data.map_alerts ?? [], engineMode: 'Backend API' };
 }
 export const analyzeCommute = analyzeCommuteClient;
 export async function testBackendConnection(baseUrl: string) { try { return (await fetch(`${baseUrl.replace(/\/+$/, '')}/api/health`)).ok; } catch { return false; } }
