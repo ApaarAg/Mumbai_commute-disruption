@@ -1,9 +1,17 @@
+
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
 
+ feat/196-hinglish-status-pings
 import { formatLocalizedNumber, formatLocalizedTime, type SupportedLocale } from './localeFormat';
+
+import {
+  formatLocalizedTime,
+  type SupportedLocale,
+} from './localeFormat';
+ main
 
 export type PingTone = 'casual' | 'formal' | 'hinglish';
 export type PingFormat = 'whatsapp' | 'slack' | 'sms';
@@ -16,6 +24,7 @@ export const UNICODE_SMS_LIMIT = 70;
 const GSM7_BASIC = new Set(
   '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà'
 );
+
 // 3GPP TS 23.038 GSM-7 extension table (2 septets each).
 const GSM7_EXTENDED = new Set('^{}\\[~]|€\f');
 
@@ -59,12 +68,24 @@ interface PingCopy {
 
 const PING_COPY: Record<PingLanguage, PingCopy> = {
   en: {
-    heading: { casual: 'Commute heads-up', formal: 'Commute advisory' },
-    smsPrefix: { casual: 'FYI', formal: 'Advisory' },
+    heading: {
+      casual: 'Commute heads-up',
+      formal: 'Commute advisory',
+    },
+    smsPrefix: {
+      casual: 'FYI',
+      formal: 'Advisory',
+    },
     timeLabel: 'Time',
     statusLabel: 'Status',
-    actionLabel: { casual: 'Plan', formal: 'Recommended action' },
-    whatsappActionPrefix: { casual: '', formal: 'Recommended action: ' },
+    actionLabel: {
+      casual: 'Plan',
+      formal: 'Recommended action',
+    },
+    whatsappActionPrefix: {
+      casual: '',
+      formal: 'Recommended action: ',
+    },
     departureLabel: 'Departure',
     advisoryLabel: 'Advisory',
     alertsLabel: 'Alerts',
@@ -73,13 +94,26 @@ const PING_COPY: Record<PingLanguage, PingCopy> = {
     verdicts: {},
     actions: {},
   },
+
   mr: {
-    heading: { casual: 'प्रवास अपडेट', formal: 'प्रवास सूचना' },
-    smsPrefix: { casual: 'माहितीसाठी', formal: 'सूचना' },
+    heading: {
+      casual: 'प्रवास अपडेट',
+      formal: 'प्रवास सूचना',
+    },
+    smsPrefix: {
+      casual: 'माहितीसाठी',
+      formal: 'सूचना',
+    },
     timeLabel: 'वेळ',
     statusLabel: 'स्थिती',
-    actionLabel: { casual: 'पर्याय', formal: 'शिफारस केलेली कृती' },
-    whatsappActionPrefix: { casual: '', formal: 'शिफारस केलेली कृती: ' },
+    actionLabel: {
+      casual: 'पर्याय',
+      formal: 'शिफारस केलेली कृती',
+    },
+    whatsappActionPrefix: {
+      casual: '',
+      formal: 'शिफारस केलेली कृती: ',
+    },
     departureLabel: 'सुटण्याची वेळ',
     advisoryLabel: 'सूचना',
     alertsLabel: 'सूचना',
@@ -92,17 +126,32 @@ const PING_COPY: Record<PingLanguage, PingCopy> = {
     },
     actions: {
       'Proceed as planned.': 'नियोजनाप्रमाणे प्रवास करा.',
-      'Consider Fast Local or a BEST alternative.': 'फास्ट लोकल किंवा बेस्ट बस पर्यायाचा विचार करा.',
-      'Fast track blocked — divert to Slow line or BEST alternative.': 'फास्ट मार्ग बंद — स्लो लोकल किंवा बेस्ट बस पर्याय वापरा.',
+      'Consider Fast Local or a BEST alternative.':
+        'फास्ट लोकल किंवा बेस्ट बस पर्यायाचा विचार करा.',
+      'Fast track blocked — divert to Slow line or BEST alternative.':
+        'फास्ट मार्ग बंद — स्लो लोकल किंवा बेस्ट बस पर्याय वापरा.',
     },
   },
+
   hi: {
-    heading: { casual: 'यात्रा अपडेट', formal: 'यात्रा सूचना' },
-    smsPrefix: { casual: 'जानकारी के लिए', formal: 'सूचना' },
+    heading: {
+      casual: 'यात्रा अपडेट',
+      formal: 'यात्रा सूचना',
+    },
+    smsPrefix: {
+      casual: 'जानकारी के लिए',
+      formal: 'सूचना',
+    },
     timeLabel: 'समय',
     statusLabel: 'स्थिति',
-    actionLabel: { casual: 'योजना', formal: 'सुझाई गई कार्रवाई' },
-    whatsappActionPrefix: { casual: '', formal: 'सुझाई गई कार्रवाई: ' },
+    actionLabel: {
+      casual: 'योजना',
+      formal: 'सुझाई गई कार्रवाई',
+    },
+    whatsappActionPrefix: {
+      casual: '',
+      formal: 'सुझाई गई कार्रवाई: ',
+    },
     departureLabel: 'प्रस्थान',
     advisoryLabel: 'सूचना',
     alertsLabel: 'अलर्ट',
@@ -115,14 +164,17 @@ const PING_COPY: Record<PingLanguage, PingCopy> = {
     },
     actions: {
       'Proceed as planned.': 'योजना के अनुसार यात्रा करें.',
-      'Consider Fast Local or a BEST alternative.': 'फास्ट लोकल या बेस्ट बस विकल्प पर विचार करें.',
-      'Fast track blocked — divert to Slow line or BEST alternative.': 'फास्ट ट्रैक बंद — स्लो लोकल या बेस्ट बस विकल्प अपनाएं.',
+      'Consider Fast Local or a BEST alternative.':
+        'फास्ट लोकल या बेस्ट बस विकल्प पर विचार करें.',
+      'Fast track blocked — divert to Slow line or BEST alternative.':
+        'फास्ट ट्रैक बंद — स्लो लोकल या बेस्ट बस विकल्प अपनाएं.',
     },
   },
 };
 
 export function measureGsm7Septets(text: string): number | null {
   let septets = 0;
+
   for (const ch of text) {
     if (GSM7_BASIC.has(ch)) {
       septets += 1;
@@ -132,6 +184,7 @@ export function measureGsm7Septets(text: string): number | null {
       return null;
     }
   }
+
   return septets;
 }
 
@@ -139,8 +192,12 @@ export function getSmsLimit(language: PingLanguage = 'en'): number {
   return language === 'en' ? SMS_LIMIT : UNICODE_SMS_LIMIT;
 }
 
-export function getSmsSegmentInfo(text: string, _language: PingLanguage = 'en'): SmsSegmentInfo {
+export function getSmsSegmentInfo(
+  text: string,
+  _language: PingLanguage = 'en',
+): SmsSegmentInfo {
   const gsmSeptets = measureGsm7Septets(text);
+
   if (gsmSeptets !== null) {
     return {
       length: gsmSeptets,
@@ -149,6 +206,7 @@ export function getSmsSegmentInfo(text: string, _language: PingLanguage = 'en'):
       exceedsSingleSegment: gsmSeptets > SMS_LIMIT,
     };
   }
+
   return {
     length: text.length,
     limit: UNICODE_SMS_LIMIT,
@@ -182,42 +240,65 @@ export function splitGraphemesFallback(text: string): string[] {
 
 function splitGraphemes(text: string): string[] {
   if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
-    const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+    const segmenter = new Intl.Segmenter(undefined, {
+      granularity: 'grapheme',
+    });
+
     return [...segmenter.segment(text)].map((part) => part.segment);
   }
+
   return splitGraphemesFallback(text);
 }
 
-function measureClusterCost(cluster: string, encoding: 'GSM-7' | 'UCS-2'): number {
+function measureClusterCost(
+  cluster: string,
+  encoding: 'GSM-7' | 'UCS-2',
+): number {
   if (encoding === 'GSM-7') {
     return measureGsm7Septets(cluster) ?? cluster.length;
   }
+
   return cluster.length;
 }
 
-/** Truncates without splitting Unicode code points, combining marks, variation selectors, or joined sequences. */
+/**
+ * Truncates without splitting Unicode code points, combining marks,
+ * variation selectors, or joined sequences.
+ */
 export function truncateGraphemeSafe(
   text: string,
   maxUnits: number,
   encoding: 'GSM-7' | 'UCS-2' = 'UCS-2',
   clusters: string[] = splitGraphemes(text),
 ): string {
-  const totalCost = encoding === 'GSM-7' ? (measureGsm7Septets(text) ?? text.length) : text.length;
+  const totalCost =
+    encoding === 'GSM-7'
+      ? (measureGsm7Septets(text) ?? text.length)
+      : text.length;
+
   if (totalCost <= maxUnits) return text;
+
   const suffix = '...';
+
   if (maxUnits <= suffix.length) return '';
+
   const budget = maxUnits - suffix.length;
   let result = '';
   let used = 0;
+
   for (const grapheme of clusters) {
     const cost = measureClusterCost(grapheme, encoding);
+
     if (used + cost > budget) break;
+
     result += grapheme;
     used += cost;
   }
+
   return `${result.trimEnd()}${suffix}`;
 }
 
+ feat/196-hinglish-status-pings
 function hinglishStatus(verdict: string): string {
   switch (verdict) {
     case 'NO IMPACT': return 'Route clear hai';
@@ -227,11 +308,14 @@ function hinglishStatus(verdict: string): string {
   }
 }
 
+
+ main
 /** Builds the ready-to-send message for one channel in the chosen tone and language. */
 export function formatStatusPing(
   d: PingDetails,
   format: PingFormat,
   tone: PingTone,
+ feat/196-hinglish-status-pings
   selection: PingLanguage | SupportedLocale = 'en',
 ): string {
   // Locale callers request formatted times. Language-only callers supply display-ready times.
@@ -244,7 +328,35 @@ export function formatStatusPing(
       departure: d.departure ? formatLocalizedTime(d.departure, locale) || d.departure : undefined,
     };
   }
+
+  languageOrLocale: PingLanguage | SupportedLocale = 'en',
+): string {
+  const isLocale =
+    languageOrLocale === 'en-IN' ||
+    languageOrLocale === 'mr-IN' ||
+    languageOrLocale === 'hi-IN';
+
+  const language: PingLanguage = isLocale
+    ? languageOrLocale.slice(0, 2) as PingLanguage
+    : languageOrLocale;
+
+  const locale: SupportedLocale | undefined = isLocale
+    ? languageOrLocale as SupportedLocale
+    : undefined;
+
+ main
   const copy = PING_COPY[language];
+
+  const travelTime = locale
+    ? formatLocalizedTime(d.travelTime, locale) || d.travelTime
+    : d.travelTime;
+
+  const departure = d.departure
+    ? locale
+      ? formatLocalizedTime(d.departure, locale) || d.departure
+      : d.departure
+    : undefined;
+
   const route = `${d.origin} → ${d.destination}`;
   if (tone === 'hinglish') {
     const status = `${hinglishStatus(d.verdict)} (${d.delay})`;
@@ -275,50 +387,97 @@ export function formatStatusPing(
   const action = copy.actions[d.action] ?? d.action;
 
   if (format === 'sms') {
-    // "->" instead of "→": keeps English SMS GSM-compatible (160 septets instead of 70 UTF-16 units).
-    const core = `${copy.smsPrefix[tone]} ${d.origin}->${d.destination} ${d.travelTime}: ${verdict} (${d.delay}).`;
+    const core = `${copy.smsPrefix[tone]} ${d.origin}->${d.destination} ${travelTime}: ${verdict} (${d.delay}).`;
+
     const extras = [
+ feat/196-hinglish-status-pings
       d.departure ? `${copy.leaveLabel} ${d.departure}.` : '',
       d.advisories.length ? `${copy.alertsLabel}: ${formatLocalizedNumber(d.advisories.length, locale ?? 'en-IN')}.` : '',
+
+      departure ? `${copy.leaveLabel} ${departure}.` : '',
+      d.advisories.length
+        ? `${copy.alertsLabel}: ${d.advisories.length}.`
+        : '',
+ main
       action,
     ].filter(Boolean);
+
     const full = [core, ...extras].join(' ');
-    const normalized = language === 'en' ? full.replace(/—/g, '-') : full;
+    const normalized =
+      language === 'en' ? full.replace(/—/g, '-') : full;
+
     const fullInfo = getSmsSegmentInfo(normalized, language);
+
     if (!fullInfo.exceedsSingleSegment) return normalized;
 
-    // Preserve station names, travel time, and delay values intact even when core alone exceeds a segment.
-    const normalizedCore = language === 'en' ? core.replace(/—/g, '-') : core;
-    const coreUnits = fullInfo.encoding === 'GSM-7'
-      ? (measureGsm7Septets(normalizedCore) ?? normalizedCore.length)
-      : normalizedCore.length;
+    const normalizedCore =
+      language === 'en' ? core.replace(/—/g, '-') : core;
+
+    const coreUnits =
+      fullInfo.encoding === 'GSM-7'
+        ? (measureGsm7Septets(normalizedCore) ?? normalizedCore.length)
+        : normalizedCore.length;
+
     if (coreUnits >= fullInfo.limit) {
       return normalizedCore;
     }
 
     const tail = normalized.slice(normalizedCore.length);
     const remaining = fullInfo.limit - coreUnits;
+ feat/196-hinglish-status-pings
     const trimmedTail = remaining > 4 ? truncateGraphemeSafe(tail, remaining, fullInfo.encoding) : '';
     return trimmedTail.length > 3 ? `${normalizedCore}${trimmedTail}` : normalizedCore;
+
+
+    const trimmedTail =
+      remaining > 4
+        ? truncateGraphemeSafe(tail, remaining, fullInfo.encoding)
+        : '';
+
+    return trimmedTail.length > 3
+      ? `${normalizedCore}${trimmedTail}`
+      : normalizedCore;
+ main
   }
 
   if (format === 'slack') {
     return [
       `:train: *${heading}: ${route}*`,
+ feat/196-hinglish-status-pings
       `• *${copy.timeLabel}:* ${d.travelTime}`,
       `• *${copy.statusLabel}:* ${verdict} (${d.delay})`,
       `• *${copy.actionLabel[tone]}:* ${action}`,
       ...(d.departure ? [`• *${copy.departureLabel}:* ${d.departure}`] : []),
       ...d.advisories.map((a) => `• *${copy.advisoryLabel}:* ${a}`),
+
+      `• *${copy.timeLabel}:* ${travelTime}`,
+      `• *${copy.statusLabel}:* ${verdict} (${d.delay})`,
+      `• *${copy.actionLabel[tone]}:* ${action}`,
+      ...(departure
+        ? [`• *${copy.departureLabel}:* ${departure}`]
+        : []),
+      ...d.advisories.map(
+        (a) => `• *${copy.advisoryLabel}:* ${a}`,
+      ),
+ main
     ].join('\n');
   }
 
   return [
     `🚆 *${heading}*`,
+ feat/196-hinglish-status-pings
     `📍 ${copy.atConnector(route, d.travelTime)}`,
     `⏱️ *${verdict}* (${d.delay})`,
     `✅ ${copy.whatsappActionPrefix[tone]}${action}`,
     ...(d.departure ? [`🕒 ${copy.departureLabel}: ${d.departure}`] : []),
+
+    `📍 ${copy.atConnector(route, travelTime)}`,
+    `⏱️ *${verdict}* (${d.delay})`,
+    `✅ ${copy.whatsappActionPrefix[tone]}${action}`,
+    ...(departure
+      ? [`🕒 ${copy.departureLabel}: ${departure}`]
+      : []),
+ main
     ...d.advisories.map((a) => `⚠️ ${a}`),
   ].join('\n');
 }
