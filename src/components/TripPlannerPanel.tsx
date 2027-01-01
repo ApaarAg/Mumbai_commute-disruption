@@ -16,12 +16,17 @@ import {
   Check,
   Printer
 } from 'lucide-react';
+ feat/frequent-stations-156
+import { CommuteModeFilter, ScheduleRow } from '../types/commute';
+import { STATION_OPTIONS } from '../utils/frequentStations';
+
 import { serviceWindow, CAUTION, FIRST, LAST } from '../engine/serviceWindow';
 import { CORRIDOR_STATIONS, formatClock, parseClock } from '../services/commuteAnalyzer';
 import { CommuteModeFilter, ScheduleRow } from '../types/commute';
  fix/57-swap-stations-direction
 import { computeJourneyDirection } from '../utils/direction';
 
+ main
 import { StationSelect } from './StationSelect';
 import { areSameStation } from '../utils/stationSelect';
 import { estimateCrowdComfort, type CrowdLevel } from '../utils/crowdComfort';
@@ -48,6 +53,7 @@ interface TripPlannerPanelProps {
   destination: string;
   setDestination: (s: string) => void;
   onSwapStations: () => void;
+  frequentStations?: readonly string[];
   travelTime: string;
   setTravelTime: (t: string) => void;
   bufferMinutes: number;
@@ -69,6 +75,7 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
   destination,
   setDestination,
   onSwapStations,
+  frequentStations,
   travelTime,
   setTravelTime,
   bufferMinutes,
@@ -187,6 +194,8 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
   const isLateNight = currentSliderMin >= 1425 || currentSliderMin <= 30; // 23:45 to 00:30
  main
 
+ feat/frequent-stations-156
+
   const stationOptions = [
   ...new Set([
     ...Object.values(CORRIDOR_STATIONS).flat(),
@@ -194,6 +203,7 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
     'Lokmanya Tilak Terminus',
   ]),
 ];
+ main
  main
   const detectNearestStation = () => {
     if (!navigator.geolocation) { window.alert(t('planner.errors.geolocationUnavailable')); return; }
@@ -405,7 +415,8 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
                   id="trip-origin"
                   label="Origin Station"
                   value={origin}
-                  options={stationOptions}
+                  options={STATION_OPTIONS}
+                  quickPicks={frequentStations}
                   onChange={(station) => {
                     setOrigin(station);
                     if (!areSameStation(station, destination)) setStationValidationError(false);
@@ -435,7 +446,8 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
                   id="trip-destination"
                   label="Destination Station"
                   value={destination}
-                  options={stationOptions}
+                  options={STATION_OPTIONS}
+                  quickPicks={frequentStations}
                   onChange={(station) => {
                     setDestination(station);
                     if (!areSameStation(origin, station)) setStationValidationError(false);

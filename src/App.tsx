@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { addStationAnalysis, frequentStations, loadStationCounts } from './utils/frequentStations';
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { getInitialRouteState, useRouteQuerySync } from './hooks/useRouteQuerySync';
 import { useDocumentMeta } from './hooks/useDocumentMeta';
@@ -47,6 +48,8 @@ function AppShell() {
   const [initialRoute] = useState(getInitialRouteState);
   const [origin, setOrigin] = useState(initialRoute.origin);
   const [destination, setDestination] = useState(initialRoute.destination);
+  const [stationCounts, setStationCounts] = useState(loadStationCounts);
+  const lastAnalyzedRoute = useRef([initialRoute.origin, initialRoute.destination]);
   const [announcement, setAnnouncement] = useState('');
   const [travelTime, setTravelTime] = useState(initialRoute.travelTime);
  feat/url-state-sync-share-button
@@ -146,6 +149,11 @@ function AppShell() {
       });
       if (controller.signal.aborted || request !== latestRequest.current) return;
       setAnalysisResult(res);
+      const [lastOrigin, lastDestination] = lastAnalyzedRoute.current;
+      if (focusResults || origin !== lastOrigin || destination !== lastDestination) {
+        setStationCounts(addStationAnalysis(stationCounts, [origin, destination]));
+        lastAnalyzedRoute.current = [origin, destination];
+      }
       announce(routeStatus(res), shouldScrollResultsRef.current);
       if (shouldScrollResultsRef.current) {
         shouldScrollResultsRef.current = false;
@@ -318,6 +326,7 @@ function AppShell() {
               destination={destination}
               setDestination={setDestination}
               onSwapStations={handleSwapStations}
+              frequentStations={frequentStations(stationCounts)}
               travelTime={travelTime}
               setTravelTime={setTravelTime}
               bufferMinutes={bufferMinutes}
