@@ -164,7 +164,11 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Primary Navigation Ribbon (5 Dedicated Views with whitespace-nowrap) */}
       <div className="bg-[#0b0f19]/80 border-t border-slate-800/80 px-4 sm:px-6 lg:px-8">
+ fix/issue-124-keyboard-focus-escape
+        <div role="tablist" aria-label="Workspace views" className="max-w-7xl mx-auto flex items-center space-x-2 overflow-x-auto px-1 py-2.5 scrollbar-none">
+
         <div role="tablist" aria-label={t('navbar.workspaceViewsAria')} className="max-w-7xl mx-auto flex items-center space-x-2 overflow-x-auto py-2.5 scrollbar-none">
+ main
           {views.map((v) => {
             const isActive = activeView === v.id;
             return (
