@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   ShieldAlert, 
   AlertTriangle, 
@@ -17,8 +17,10 @@ import {
 } from 'lucide-react';
 import { SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK } from '../services/commuteAnalyzer';
 import { loadAllPresets, saveCustomPreset, deleteCustomPreset, type CommutePreset } from '../data/presets';
-import { AnalysisResult, CommuteModeFilter, ScheduleRow } from '../types/commute';
+import { AnalysisResult, CommuteModeFilter, ScheduleRow, WeatherMode } from '../types/commute';
+import { getWaterloggingHubInfo } from '../services/waterloggingRisk';
 import { TripPlannerPanel } from './TripPlannerPanel';
+import { useI18n } from '../i18n/I18nContext';
 
 interface OverviewWorkbenchProps {
   origin: string;
@@ -37,9 +39,14 @@ interface OverviewWorkbenchProps {
   analysisResult: AnalysisResult | null;
   isLoading: boolean;
   onAnalyze: () => void;
+  resultsFocusTrigger?: number;
   onJumpView: (viewId: number) => void;
   selectedTrip: ScheduleRow | null;
   onSelectTrip: (trip: ScheduleRow) => void;
+  requestedStep?: { step: number; nonce: number } | null;
+  onStepRequestHandled?: () => void;
+  weatherMode: WeatherMode;
+  setWeatherMode: (mode: WeatherMode) => void;
 }
 
 export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
@@ -59,13 +66,33 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   analysisResult,
   isLoading,
   onAnalyze,
+  resultsFocusTrigger = 0,
   onJumpView,
   selectedTrip,
   onSelectTrip,
+  requestedStep = null,
+  onStepRequestHandled,
+  weatherMode,
+  setWeatherMode,
 }) => {
+  const { t } = useI18n();
+  const originHub = getWaterloggingHubInfo(origin, weatherMode);
+  const destinationHub = getWaterloggingHubInfo(destination, weatherMode);
+  const affectedHubs = [originHub, destinationHub].filter((hub): hub is NonNullable<typeof hub> => Boolean(hub));
   const [presets, setPresets] = useState<CommutePreset[]>(() => loadAllPresets());
   const [isSavingPreset, setIsSavingPreset] = useState(false);
   const [newPresetName, setNewPresetName] = useState('');
+  const resultsCardRef = useRef<HTMLDivElement | null>(null);
+  const resultsHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const lastHandledTriggerRef = useRef(resultsFocusTrigger);
+
+  useEffect(() => {
+    if (!resultsFocusTrigger || resultsFocusTrigger === lastHandledTriggerRef.current || !analysisResult) return;
+    lastHandledTriggerRef.current = resultsFocusTrigger;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    resultsCardRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    resultsHeadingRef.current?.focus({ preventScroll: true });
+  }, [resultsFocusTrigger, analysisResult]);
 
   const handleApplyPreset = (preset: CommutePreset) => {
     setOrigin(preset.origin);
@@ -96,78 +123,108 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-12">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-12 print:block print:pb-0">
       
       {/* COLUMN 1 & 2: Trip Planner & Time Selector Experience (col-span-8) */}
-      <section className="lg:col-span-8 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-          <div className="text-xs font-black text-slate-700 uppercase tracking-wider">TRIP PLANNER & TIME SELECTOR</div>
-          {!isSavingPreset ? (
+      <section className="lg:col-span-8 space-y-6 print:w-full print:space-y-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-1 print:hidden">
+          <div className="text-xs font-black text-slate-400 uppercase tracking-wider">{t('workbench.sectionTitle')}</div>
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setIsSavingPreset(true)}
-              className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors flex items-center gap-1"
+              onClick={() => { setRawAdvisoriesText(SUNDAY_MEGA_BLOCK_PACK); onAnalyze(); }}
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[#1f2937] hover:bg-slate-700 text-indigo-300 border border-slate-700 transition-colors"
             >
-              <BookmarkPlus className="w-3.5 h-3.5" />
-              <span>Save Current Route as Preset</span>
+              {t('workbench.quickPacks.sundayMegaBlock')}
             </button>
-          ) : (
-            <form onSubmit={handleSavePreset} className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={newPresetName}
-                onChange={e => setNewPresetName(e.target.value)}
-                placeholder="Preset name (e.g. Office Morning)"
-                className="text-xs px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                autoFocus
-              />
-              <button
-                type="submit"
-                className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
-              >
-                Save
-              </button>
-              <button
-                type="button"
-                onClick={() => { setIsSavingPreset(false); setNewPresetName(''); }}
-                className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
-              >
-                Cancel
-              </button>
-            </form>
-          )}
+            <button
+              type="button"
+              onClick={() => { setRawAdvisoriesText(WEEKDAY_PEAK_PACK); onAnalyze(); }}
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[#1f2937] hover:bg-slate-700 text-sky-300 border border-slate-700 transition-colors"
+            >
+              {t('workbench.quickPacks.morningRush')}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setOrigin('Bhandup Station (W)'); setDestination('Powai IIT Main Gate'); setModeFilter('BEST'); onAnalyze(); }}
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[#1f2937] hover:bg-slate-700 text-amber-300 border border-slate-700 transition-colors"
+            >
+              {t('workbench.quickPacks.bestFeeder')}
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {presets.map(preset => (
-            <div
-              key={preset.id}
-              className={`inline-flex items-center rounded-full border text-[11px] font-medium transition-colors ${
-                preset.isCustom
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-slate-50 border-slate-200 text-slate-700'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => handleApplyPreset(preset)}
-                className="px-2.5 py-1 hover:underline text-left"
+        {/* Saved Trips Bar */}
+        <div className="bg-[#111827]/80 backdrop-blur-xl rounded-2xl border border-slate-800 p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xl print:hidden">
+          <div className="flex items-center space-x-2 text-xs font-bold text-slate-300">
+            <span>{t('workbench.savedTrips.label')}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {presets.map(preset => (
+              <div
+                key={preset.id}
+                className={`inline-flex items-center rounded-full border text-[11px] font-medium transition-colors ${
+                  preset.isCustom
+                    ? 'bg-emerald-950/40 border-emerald-800 text-emerald-300'
+                    : 'bg-[#1f2937] border-slate-700 text-slate-300'
+                }`}
               >
-                {preset.label}
-              </button>
-              {preset.isCustom && (
                 <button
                   type="button"
-                  onClick={() => handleDeletePreset(preset.id)}
-                  aria-label={`Delete preset ${preset.label}`}
-                  className="pr-2 pl-0.5 py-1 text-emerald-600 hover:text-rose-600 transition-colors"
+                  onClick={() => handleApplyPreset(preset)}
+                  className="px-2.5 py-1 hover:underline text-left"
                 >
-                  <X className="w-3 h-3" />
+                  {preset.label}
                 </button>
-              )}
-            </div>
-          ))}
+                {preset.isCustom && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeletePreset(preset.id)}
+                    aria-label={t('workbench.savedTrips.deletePresetAria', { label: preset.label })}
+                    className="pr-2 pl-0.5 py-1 text-emerald-400 hover:text-rose-400 transition-colors"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            ))}
+            {!isSavingPreset ? (
+              <button
+                type="button"
+                onClick={() => setIsSavingPreset(true)}
+                className="text-[11px] font-bold px-3 py-1 rounded-full bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 border border-indigo-500/30 transition-colors flex items-center gap-1"
+              >
+                <BookmarkPlus className="w-3.5 h-3.5" />
+                <span>{t('workbench.savedTrips.saveCurrent')}</span>
+              </button>
+            ) : (
+              <form onSubmit={handleSavePreset} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={newPresetName}
+                  onChange={e => setNewPresetName(e.target.value)}
+                  placeholder={t('workbench.savedTrips.presetPlaceholder')}
+                  className="text-xs px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0b0f19] text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  autoFocus
+                />
+                <button
+                  type="submit"
+                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
+                >
+                  {t('workbench.savedTrips.save')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setIsSavingPreset(false); setNewPresetName(''); }}
+                  className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                >
+                  {t('workbench.savedTrips.cancel')}
+                </button>
+              </form>
+            )}
+          </div>
         </div>
+
         <TripPlannerPanel
           origin={origin}
           setOrigin={setOrigin}
@@ -183,112 +240,197 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
           schedules={analysisResult?.schedules || []}
           selectedTrip={selectedTrip}
           onSelectTrip={onSelectTrip}
+          requestedStep={requestedStep}
+          onStepRequestHandled={onStepRequestHandled}
           onLockPlan={() => onAnalyze()}
         />
       </section>
 
-      {/* COLUMN 3: Raw Advisories & Quick Verdict (col-span-4) */}
-      <section className="lg:col-span-4 space-y-6">
-        <div className="text-xs font-black text-slate-700 uppercase tracking-wider mb-1">INTELLIGENT ADVISORY HUB</div>
+      {/* COLUMN 3: Intelligent Advisory Hub Sidebar (col-span-4) */}
+      <section className="lg:col-span-4 space-y-6 print:hidden">
+        <div className="text-xs font-black text-slate-400 uppercase tracking-wider mb-1">{t('workbench.advisoryHubTitle')}</div>
 
-        <div className="bg-white backdrop-blur-md rounded-3xl p-5 border border-[#E2E8F0] shadow-xl relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-indigo-500 to-purple-600" />
+        {/* Mini Map Preview Card */}
+        <div className="bg-[#111827]/80 backdrop-blur-xl rounded-3xl border border-slate-800 p-4 shadow-xl overflow-hidden relative">
+          <div className="absolute inset-0 bg-gradient-to-tr from-indigo-950/20 via-transparent to-purple-950/20 pointer-events-none" />
+          <div className="relative h-44 rounded-2xl bg-[#0b0f19] border border-slate-800 flex items-center justify-center p-3 overflow-hidden shadow-inner">
+            <svg viewBox="0 0 400 300" className="w-full h-full">
+              <path d="M 80 260 Q 140 180 190 130 T 320 50" fill="none" stroke="#3b82f6" strokeWidth="4" strokeLinecap="round" />
+              <path d="M 120 270 Q 170 190 220 140 T 350 70" fill="none" stroke="#ef4444" strokeWidth="3" strokeLinecap="round" />
+              <path d="M 150 280 Q 210 200 260 150 T 380 90" fill="none" stroke="#14b8a6" strokeWidth="3" strokeDasharray="4,4" />
+              <circle cx="190" cy="130" r="6" fill="#f59e0b" stroke="#ffffff" strokeWidth="2" />
+              <circle cx="120" cy="220" r="5" fill="#3b82f6" stroke="#ffffff" strokeWidth="2" />
+              <circle cx="280" cy="90" r="5" fill="#3b82f6" stroke="#ffffff" strokeWidth="2" />
+              <text x="195" y="125" fill="#f8fafc" fontSize="10" fontWeight="bold">Kurla</text>
+              <text x="125" y="215" fill="#f8fafc" fontSize="10" fontWeight="bold">Dadar</text>
+              <text x="285" y="85" fill="#f8fafc" fontSize="10" fontWeight="bold">Thane</text>
+            </svg>
+          </div>
+        </div>
 
-          <div className="flex items-center space-x-2.5 mb-3">
-            <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+        {/* Monsoon / Weather Mode Toggle */}
+        <div className="bg-[#111827]/80 backdrop-blur-xl rounded-3xl border border-slate-800 p-4 shadow-xl space-y-3">
+          <div>
+            <span className="block text-xs font-bold text-white">{t('workbench.weather.title')}</span>
+            <span id="rain-mode-help" className="block text-[11px] text-slate-400">
+              {weatherMode === 'normal'
+                ? t('workbench.weather.helpNormal')
+                : weatherMode === 'light_rain'
+                  ? t('workbench.weather.helpLight')
+                  : t('workbench.weather.helpHeavy')}
+            </span>
+          </div>
+          <div role="radiogroup" aria-label={t('workbench.weather.ariaLabel')} aria-describedby="rain-mode-help" className="grid grid-cols-3 gap-1.5 bg-[#0b0f19] p-1 rounded-2xl border border-slate-800">
+            {([
+              { id: 'normal', label: t('workbench.weather.normal') },
+              { id: 'light_rain', label: t('workbench.weather.lightRain') },
+              { id: 'heavy_rain', label: t('workbench.weather.heavyRain') },
+            ] as const).map(option => {
+              const active = weatherMode === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setWeatherMode(option.id)}
+                  className={`px-2 py-2 rounded-xl text-[10px] font-bold transition-all text-center flex flex-col justify-center ${
+                    active ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  }`}
+                >
+                  <span>{option.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          {affectedHubs.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {affectedHubs.map(hub => (
+                <span
+                  key={hub.station}
+                  title={hub.tooltip}
+                  tabIndex={0}
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-950/60 border border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-300"
+                >
+                  <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0" />
+                  <span>
+                    {hub.activeBufferMins > 0
+                      ? t('workbench.weather.waterloggingHubWithBuffer', {
+                          station: hub.station,
+                          mins: hub.activeBufferMins,
+                        })
+                      : t('workbench.weather.waterloggingHub', { station: hub.station })}
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Raw Advisory Input & Sample Packs */}
+        <div className="bg-[#111827]/80 backdrop-blur-xl rounded-3xl p-5 border border-slate-800 shadow-xl relative overflow-hidden space-y-3">
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
+
+          <div className="flex items-center space-x-2.5">
+            <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400">
               <ShieldAlert className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Raw Advisory Input</h2>
-              <p className="text-xs text-slate-500">Paste notices or load sample packs</p>
+              <h2 className="text-sm font-bold text-white">{t('workbench.advisory.title')}</h2>
+              <p className="text-xs text-slate-400">{t('workbench.advisory.subtitle')}</p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 mb-3">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               onClick={() => { setRawAdvisoriesText(SUNDAY_MEGA_BLOCK_PACK); onAnalyze(); }}
-              className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border transition-colors flex items-center space-x-1"
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-xl bg-[#1f2937] hover:bg-slate-700 text-indigo-300 border border-slate-700 transition-colors flex items-center space-x-1"
             >
               <Sparkles className="w-3 h-3" />
-              <span>Sunday Mega-Block Pack</span>
+              <span>{t('workbench.advisory.sundayPack')}</span>
             </button>
             <button
               onClick={() => { setRawAdvisoriesText(WEEKDAY_PEAK_PACK); onAnalyze(); }}
-              className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border transition-colors"
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-xl bg-[#1f2937] hover:bg-slate-700 text-sky-300 border border-slate-700 transition-colors"
             >
-              Weekday Peak Delays
+              {t('workbench.advisory.weekdayPack')}
+            </button>
+            <button
+              onClick={() => { setRawAdvisoriesText(`[Central Line] Monsoon waterlogging alert near Sion and Kurla. Trains running 15 mins late.`); onAnalyze(); }}
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-xl bg-[#1f2937] hover:bg-slate-700 text-amber-300 border border-slate-700 transition-colors"
+            >
+              {t('workbench.advisory.monsoonPack')}
             </button>
           </div>
 
           <textarea
-            rows={5}
+            rows={4}
             value={rawAdvisoriesText}
             onChange={(e) => setRawAdvisoriesText(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono text-slate-800 focus:outline-none mb-3 leading-relaxed shadow-inner"
+            className="w-full bg-[#0b0f19] border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed shadow-inner"
           />
 
           <button
             onClick={onAnalyze}
             disabled={isLoading}
-            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:opacity-95 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-1.5"
+            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:opacity-95 text-white font-bold text-xs shadow-lg transition-all flex items-center justify-center space-x-1.5"
           >
             {isLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ShieldAlert className="w-3.5 h-3.5" />}
-            <span>{isLoading ? 'Analyzing...' : 'Run Full Diff Analysis'}</span>
+            <span>{isLoading ? t('workbench.advisory.analyzing') : t('workbench.advisory.runAnalysis')}</span>
           </button>
         </div>
 
-        <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-          {analysisResult
-            ? `Commute verdict: ${analysisResult.verdict}. ${analysisResult.matchedCount} matched disruptions.`
-            : isLoading ? 'Checking disruptions for your route.' : ''}
-        </p>
-
-        {/* Quick Verdict Summary Card */}
+        {/* Real-Time Impact Summary Card */}
         {analysisResult && (
-          <div className={`bg-white backdrop-blur-md rounded-3xl p-5 border shadow-xl relative overflow-hidden ${
-            analysisResult.verdict === 'REROUTE NEEDED' ? 'border-rose-200' :
-            analysisResult.verdict === 'MINOR DELAY' ? 'border-amber-200' : 'border-emerald-200'
-          }`}>
-            <div className={`absolute top-0 left-0 right-0 h-1.5 ${
-              analysisResult.verdict === 'REROUTE NEEDED' ? 'bg-rose-600' :
-              analysisResult.verdict === 'MINOR DELAY' ? 'bg-amber-500' : 'bg-emerald-500'
-            }`} />
-
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center space-x-2">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                  analysisResult.verdict === 'REROUTE NEEDED' ? 'bg-rose-100 text-rose-600' :
-                  analysisResult.verdict === 'MINOR DELAY' ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600'
-                }`}>
-                  {analysisResult.verdict === 'REROUTE NEEDED' ? <XCircle className="w-5 h-5" /> :
-                   analysisResult.verdict === 'MINOR DELAY' ? <AlertTriangle className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
-                </div>
-                <div>
-                  <span className="text-[10px] font-semibold text-slate-400 uppercase">Verdict</span>
-                  <h3 className={`text-sm font-black ${
-                    analysisResult.verdict === 'REROUTE NEEDED' ? 'text-rose-700' :
-                    analysisResult.verdict === 'MINOR DELAY' ? 'text-amber-700' : 'text-emerald-700'
-                  }`}>
-                    {analysisResult.verdict}
-                  </h3>
-                </div>
-              </div>
-
-              <div className="text-right">
-                <span className="text-[10px] font-semibold text-slate-400 uppercase">Delay</span>
-                <p className="text-xs font-bold text-slate-900">{analysisResult.estimatedDelay}</p>
-              </div>
+          <div
+            ref={resultsCardRef}
+            className="bg-[#111827]/80 backdrop-blur-xl rounded-3xl p-5 border border-slate-800 shadow-xl relative overflow-hidden space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold text-white uppercase tracking-wider">{t('workbench.impact.title')}</h3>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                analysisResult.verdict === 'REROUTE NEEDED' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' :
+                analysisResult.verdict === 'MINOR DELAY' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+              }`}>
+                {analysisResult.verdict}
+              </span>
             </div>
 
-            <p className="text-xs font-medium text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-xl mb-3">
-              {analysisResult.explanation}
-            </p>
+            {analysisResult.apiError && (
+              <div
+                role="alert"
+                aria-live="polite"
+                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-950/50 px-3 py-2 text-xs text-amber-100"
+              >
+                <div className="flex items-start gap-2 min-w-0">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <p className="leading-snug">{analysisResult.apiError.message}</p>
+                </div>
+                {analysisResult.apiError.retryable && (
+                  <button
+                    type="button"
+                    onClick={onAnalyze}
+                    disabled={isLoading}
+                    className="inline-flex items-center justify-center gap-1 shrink-0 px-2.5 py-1 rounded-lg border border-amber-400/40 bg-amber-500/20 hover:bg-amber-500/30 text-[11px] font-bold text-amber-100 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                    <span>{isLoading ? t('workbench.impact.retrying') : t('workbench.impact.retry')}</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-1.5 text-xs text-slate-300 font-mono">
+              <p>{t('workbench.impact.centralSlow', { delay: analysisResult.estimatedDelay })}</p>
+              <p>{t('workbench.impact.centralFast')}</p>
+              <p className="text-indigo-300 font-semibold">{t('workbench.impact.alternateSuggested', { origin })}</p>
+            </div>
 
             <button
-              onClick={() => onJumpView(3)}
-              className="w-full py-2 px-3 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center space-x-1"
+              onClick={() => onJumpView(4)}
+              className="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-1"
             >
-              <span>View Affected Schedules</span>
+              <span>{t('workbench.impact.viewSimulator')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeCommuteClient, analyzeCommuteLocal, calculateFeederBuffer, createDepartureReminderIcs, formatWhatsAppSummary, parseClock, normalizeTimeInput, assessBestFeeders } from '../src/services/commuteAnalyzer';
+import { analyzeCommuteClient, analyzeCommuteLocal, calculateFeederBuffer, createDepartureReminderIcs, formatWhatsAppSummary, inferTripDirection, parseClock, normalizeTimeInput, assessBestFeeders } from '../src/services/commuteAnalyzer';
 import { BEST_BUS_ROUTES } from '../src/data/mumbaiTransitData';
 
 const base = { origin: 'Bhandup', destination: 'CSMT', departure_time: '12:30 PM', buffer_minutes: 30, mode: 'All' as const };
@@ -135,7 +135,6 @@ test('filters BEST feeder routes accurately in BEST mode', () => {
   assert.ok(result.schedules.every(s => s.mode === 'BEST'));
 });
 
- feat/20-station-access-advisories
 test('shows Dadar, Kurla and CSMT station access advisories on the Bhandup-CSMT route', () => {
   const result = analyzeCommuteLocal({
     ...base,
@@ -181,6 +180,7 @@ test('does not show railway station access advisories on an unrelated BEST-only 
   });
 
   assert.deepEqual(result.stationAccessAdvisories, []);
+});
 
 test('every BEST feeder route has a service type and status, with details where required', () => {
   for (const route of BEST_BUS_ROUTES) {
@@ -268,5 +268,48 @@ test('IST calendar reminder rolls DTEND into the next calendar day', () => {
   assert.match(calendar, /BEGIN:VTIMEZONE\r\nTZID:Asia\/Kolkata/);
   assert.match(calendar, /DTSTART;TZID=Asia\/Kolkata:20261203T235000/);
   assert.match(calendar, /DTEND;TZID=Asia\/Kolkata:20261204T000500/);
+});
 
+test('filters reverse-direction blocks and supports Fast/Slow track filtering', () => {
+  assert.equal(inferTripDirection('Bhandup', 'CSMT', 'Central'), 'UP');
+  assert.equal(inferTripDirection('CSMT', 'Kalyan', 'Central'), 'DOWN');
+
+  const upFastBlock = '[Central Line] UP Fast mega block between Matunga and Mulund from 12:00 PM to 01:00 PM.';
+  // DOWN traveler (CSMT -> Kalyan) must ignore UP-only block
+  const downTrip = analyzeCommuteLocal({ ...base, origin: 'CSMT', destination: 'Kalyan', advisories_text: upFastBlock });
+  assert.equal(downTrip.matchedAlerts.length, 0);
+  assert.equal(downTrip.filteredAlerts[0]?.ignoreReason, 'Reverse Direction');
+
+  // UP Fast traveler (Bhandup -> CSMT) matches UP Fast block and gets Fast-to-Slow diversion guidance
+  const upFastTrip = analyzeCommuteLocal({ ...base, trackPreference: 'FAST', advisories_text: upFastBlock });
+  assert.equal(upFastTrip.matchedAlerts.length, 1);
+  assert.match(upFastTrip.alternativeAction, /Slow/i);
+
+  // UP Slow traveler filters out Fast-only block
+  const upSlowTrip = analyzeCommuteLocal({ ...base, trackPreference: 'SLOW', advisories_text: upFastBlock });
+  assert.equal(upSlowTrip.matchedAlerts.length, 0);
+  assert.equal(upSlowTrip.filteredAlerts[0]?.ignoreReason, 'Other Track');
+});
+
+test('matches a wide overnight block on both sides of midnight', () => {
+  const advisory = '[Central Line] Night block between Matunga and Mulund from 11:30 PM to 01:30 AM.';
+  for (const departure_time of ['11:45 PM', '11:50 PM', '12:15 AM', '01:00 AM']) {
+    const result = analyzeCommuteLocal({ ...base, departure_time, advisories_text: advisory });
+    assert.equal(result.matchedAlerts.length, 1, `${departure_time} should match the overnight block`);
+  }
+  const outside = analyzeCommuteLocal({ ...base, departure_time: '02:30 AM', advisories_text: advisory });
+  assert.equal(outside.matchedAlerts.length, 0);
+  assert.equal(outside.filteredAlerts[0]?.ignoreReason, 'Outside Travel Window');
+});
+
+test('ICS reminder rolls to the next IST day once the departure time has passed', () => {
+  const calendar = createDepartureReminderIcs({
+    origin: 'Bhandup', destination: 'CSMT', departureTime: '11:45 PM',
+    recommendedWindow: { label: 'BEST WINDOW', departureTime: '11:45 PM' },
+    // 2026-12-18 23:50 IST: tonight's 11:45 PM IST departure is already gone.
+    eventDate: new Date('2026-12-18T18:20:00Z'),
+  });
+  assert.match(calendar, /DTSTART;TZID=Asia\/Kolkata:20261219T234500/);
+  assert.match(calendar, /DTEND;TZID=Asia\/Kolkata:20261220T000000/);
+  assert.doesNotMatch(calendar, /DTSTAMP:[^\r]+\r\nDTSTART:\d/);
 });

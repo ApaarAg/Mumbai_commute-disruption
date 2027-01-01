@@ -3,11 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
-import { Train, Settings2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Train, Settings2, User, Share2, Check } from 'lucide-react';
 import { AnalysisResult } from '../types/commute';
 import { nextWorkspaceTab } from '../utils/workspaceAccessibility';
+ fix/57-swap-stations-direction
 import { computeJourneyDirection } from '../utils/direction';
+
+import { copyTextToClipboard } from '../utils/clipboard';
+import { useI18n } from '../i18n/I18nContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
+ main
 
 interface NavbarProps {
   activeView: number;
@@ -16,6 +22,7 @@ interface NavbarProps {
   origin: string;
   destination: string;
   travelTime: string;
+  weatherMode: string;
   onOpenSettings: () => void;
 }
 
@@ -26,8 +33,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   origin,
   destination,
   travelTime,
+  weatherMode,
   onOpenSettings,
 }) => {
+  const { t } = useI18n();
+  const [shareCopied, setShareCopied] = useState(false);
+
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, current: number) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const nextId = nextWorkspaceTab(current, event.key, views.length);
@@ -40,61 +51,100 @@ export const Navbar: React.FC<NavbarProps> = ({
   const journeyDirection = computeJourneyDirection(origin, destination);
 
   const views = [
-    { id: 1, label: 'Route Workbench' },
-    { id: 2, label: 'Interactive Map' },
-    { id: 3, label: 'Live Schedules' },
-    { id: 4, label: 'Disruption Diff & Simulator' },
-    { id: 5, label: 'Status Ping Studio' },
+    { id: 1, label: t('navbar.tabs.workbench') },
+    { id: 2, label: t('navbar.tabs.map') },
+    { id: 3, label: t('navbar.tabs.schedules') },
+    { id: 4, label: t('navbar.tabs.diff') },
+    { id: 5, label: t('navbar.tabs.ping') },
   ];
 
+  const handleExportShare = async () => {
+    const params = new URLSearchParams({
+      origin,
+      dest: destination,
+      time: travelTime,
+      weather: weatherMode,
+    });
+    const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+    const res = await copyTextToClipboard(url);
+    if (res.ok) {
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 2500);
+    }
+  };
+
+  const advisoryCount = analysisResult ? analysisResult.matchedCount : 1;
+  const statusLabel =
+    advisoryCount === 0
+      ? t('navbar.statusAllActive')
+      : t(
+          advisoryCount === 1 ? 'navbar.statusWithAdvisory' : 'navbar.statusWithAdvisories',
+          { count: advisoryCount },
+        );
+
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-xl border-b border-[#E2E8F0] text-[#0F172A] shadow-xs">
+    <header className="sticky top-0 z-50 bg-[#111827]/90 backdrop-blur-xl border-b border-slate-800/80 text-slate-100 shadow-2xl">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Branding */}
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#2563EB] to-[#7C3AED] flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#6366f1] via-[#8b5cf6] to-[#ec4899] flex items-center justify-center text-white shadow-lg shadow-indigo-500/25">
             <Train className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h1 className="text-base font-black tracking-tight text-[#0F172A]">AURA COMMUTE INTELLIGENCE</h1>
-              <span className="px-2 py-0.5 rounded bg-[#7C3AED] text-white font-black text-[10px]">AI</span>
+              <h1 className="text-sm sm:text-base font-black tracking-tight text-white font-sans">{t('navbar.brandTitle')}</h1>
+              <span className="px-1.5 py-0.5 rounded bg-gradient-to-r from-purple-500 to-pink-500 text-white font-black text-[9px] tracking-wider">AΠ</span>
             </div>
-            <p className="text-xs text-slate-500 font-medium">Mumbai Commute Disruption Diff & Reroute Simulator</p>
+            <p className="text-[11px] text-slate-400 font-medium">{t('navbar.brandSubtitle')}</p>
           </div>
         </div>
 
+ fix/57-swap-stations-direction
         {/* Right-side status pills */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center space-x-2 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold">
             <span>{origin} → {destination} · {journeyDirection.label} | {travelTime}</span>
           </div>
 
-          {analysisResult && (
-            <div className="flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold">
-              <span>{analysisResult.matchedCount} Matched / {analysisResult.filteredCount} Filtered</span>
-            </div>
-          )}
+        {/* Right-side status pills & controls */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <LanguageSwitcher />
+ main
 
-          <div className="flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Engine: Local Analyzer</span>
+          <div className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-[#1f2937]/90 border border-slate-700 text-slate-300 text-xs font-semibold">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50" />
+            <span className="text-emerald-400 font-bold">{statusLabel}</span>
+            <span className="text-slate-500">|</span>
+            <span className="text-slate-300 font-mono">{origin} → {destination} | {travelTime}</span>
+          </div>
+
+          <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">
+            <User className="w-4 h-4 text-indigo-400" />
           </div>
 
           <button
-            onClick={onOpenSettings}
-            aria-label="Configure backend API"
-            className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 border border-slate-200 transition-all bg-white"
-            title="Configure Backend API"
+            onClick={handleExportShare}
+            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-xs shadow-lg shadow-indigo-500/20 transition-all flex items-center space-x-1.5"
+            title={t('navbar.exportShareTitle')}
           >
-            <Settings2 className="w-4 h-4 text-[#2563EB]" />
+            {shareCopied ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Share2 className="w-3.5 h-3.5" />}
+            <span>{shareCopied ? t('navbar.linkCopied') : t('navbar.exportShare')}</span>
+          </button>
+
+          <button
+            onClick={onOpenSettings}
+            aria-label={t('navbar.apiSettingsAria')}
+            className="p-2 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white border border-slate-700/80 transition-all bg-[#1f2937]/50"
+            title={t('navbar.apiSettingsTitle')}
+          >
+            <Settings2 className="w-4 h-4 text-indigo-400" />
           </button>
         </div>
       </div>
 
       {/* Primary Navigation Ribbon (5 Dedicated Views with whitespace-nowrap) */}
-      <div className="bg-[#F8FAFC] border-t border-[#E2E8F0] px-4 sm:px-6 lg:px-8">
-        <div role="tablist" aria-label="Workspace views" className="max-w-7xl mx-auto flex items-center space-x-2 overflow-x-auto py-2.5 scrollbar-none">
+      <div className="bg-[#0b0f19]/80 border-t border-slate-800/80 px-4 sm:px-6 lg:px-8">
+        <div role="tablist" aria-label={t('navbar.workspaceViewsAria')} className="max-w-7xl mx-auto flex items-center space-x-2 overflow-x-auto py-2.5 scrollbar-none">
           {views.map((v) => {
             const isActive = activeView === v.id;
             return (
@@ -110,11 +160,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onClick={() => setActiveView(v.id)}
                 className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
                   isActive
-                    ? 'bg-gradient-to-r from-[#2563EB] to-[#7C3AED] text-white shadow-md shadow-blue-500/20'
-                    : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+                    ? 'bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white shadow-lg shadow-purple-500/25 border border-purple-400/30'
+                    : 'text-slate-400 hover:bg-slate-800/80 hover:text-slate-200 border border-transparent'
                 }`}
               >
-                {v.id}. {v.label}
+                {v.label}
               </button>
             );
           })}

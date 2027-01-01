@@ -1,6 +1,6 @@
 {
-  "name": "Mumbai Commute Disruption Diff",
-  "description": "Filter noisy railway and BEST transit alerts down to what actually impacts your specific Mumbai commute route and travel time.",
+  "name": "AURA — Mumbai Commute Intelligence",
+  "description": "Real-time Mumbai suburban railway and BEST bus commute disruption diff, intelligent reroute simulator, and status ping studio.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
