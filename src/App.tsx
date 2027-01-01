@@ -52,9 +52,14 @@ function AppShell() {
   const lastAnalyzedRoute = useRef([initialRoute.origin, initialRoute.destination]);
   const [announcement, setAnnouncement] = useState('');
   const [travelTime, setTravelTime] = useState(initialRoute.travelTime);
+ feat/url-state-sync-share-button
+  const [weatherMode, setWeatherMode] = useState<WeatherMode>(initialRoute.weatherMode);
+  useRouteQuerySync(origin, destination, travelTime, weatherMode);
+
   useRouteQuerySync(origin, destination, travelTime);
   useDocumentMeta(origin, destination, travelTime);
   const [weatherMode, setWeatherMode] = useState<WeatherMode>('normal');
+ main
   const latestRequest = useRef(0);
   const shouldScrollResultsRef = useRef(false);
   const [resultsFocusTrigger, setResultsFocusTrigger] = useState(0);

@@ -20,7 +20,11 @@ import { loadAllPresets, saveCustomPreset, deleteCustomPreset, type CommutePrese
 import { AnalysisResult, CommuteModeFilter, ScheduleRow, WeatherMode } from '../types/commute';
 import { getWaterloggingHubInfo } from '../services/waterloggingRisk';
 import { TripPlannerPanel } from './TripPlannerPanel';
+ feat/138-parser-diagnostics
+import { ParserDiagnostics } from './ParserDiagnostics';
+
 import { useI18n } from '../i18n/I18nContext';
+ main
 
 interface OverviewWorkbenchProps {
   origin: string;
@@ -245,6 +249,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
           onSelectTrip={onSelectTrip}
           requestedStep={requestedStep}
           onStepRequestHandled={onStepRequestHandled}
+          weatherMode={weatherMode}
           onLockPlan={() => onAnalyze()}
         />
       </section>
@@ -372,6 +377,8 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
             onChange={(e) => setRawAdvisoriesText(e.target.value)}
             className="w-full bg-[#0b0f19] border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed shadow-inner"
           />
+
+          <ParserDiagnostics text={rawAdvisoriesText} />
 
           <button
             onClick={onAnalyze}
