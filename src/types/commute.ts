@@ -6,6 +6,8 @@
 export type VerdictLevel = 'NO IMPACT' | 'MINOR DELAY' | 'REROUTE NEEDED';
 export type SeverityType = 'Block' | 'Cancellation' | 'Diversion' | 'Delay' | 'Maintenance' | 'General';
 export type CorridorType = 'Central' | 'Western' | 'Harbour' | 'Trans-Harbour' | 'BEST' | 'General';
+export type TransitRouteLine = Exclude<CorridorType, 'BEST' | 'General'> | 'Metro Line 1' | 'Monorail';
+export type RoutePathProvenance = 'confirmed' | 'inferred';
 export type CommuteModeFilter = 'All' | 'Train' | 'BEST';
 export type WeatherMode = 'normal' | 'light_rain' | 'heavy_rain';
 export type TrackType = 'FAST' | 'SLOW' | 'ALL';
@@ -69,6 +71,14 @@ export interface StationSegment {
   to: string;
 }
 
+export interface TransitRoutePath {
+  origin: string;
+  destination: string;
+  corridors: TransitRouteLine[];
+  hubs: string[];
+  provenance?: RoutePathProvenance;
+}
+
 export interface TimeWindow {
   start: string;
   end: string;
@@ -100,6 +110,7 @@ export interface ScheduleRow {
   id: string;
   mode: 'Train' | 'BEST';
   lineOrRoute: string;
+  routePath?: TransitRoutePath;
   trainType?: 'Slow' | 'Fast' | 'Semi-Fast' | 'AC Local';
   scheduledDeparture: string;
   adjustedDeparture: string;
@@ -170,6 +181,13 @@ export interface StationAccessAdvisory {
   source: 'curated-demo';
 }
 
+export interface AnalyzeApiError {
+  status: number | null;
+  kind: 'validation' | 'rate-limit' | 'server' | 'malformed' | 'network';
+  message: string;
+  retryable: boolean;
+}
+
 export interface AnalysisResult {
     stationAccessAdvisories?: StationAccessAdvisory[];
 verdict: VerdictLevel;
@@ -191,6 +209,8 @@ verdict: VerdictLevel;
     formal: string;
   };
   engineMode: 'Client Preview' | 'Backend API' | 'fallback';
+  /** Present when backend analysis failed and local fallback results are shown. */
+  apiError?: AnalyzeApiError;
   /** Present only when Monsoon / Rain Mode was requested. */
   monsoon?: {
     hotspots: { id: string; name: string; severity: 'low' | 'moderate' | 'high' | 'critical' }[];
