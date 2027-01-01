@@ -45,7 +45,7 @@ for (const [line, stations] of Object.entries(CORRIDOR_STATIONS)) for (const sta
   const list = stationCorridors.get(station.toLowerCase()) ?? [];
   list.push(corridorOrder[line] ?? 'General'); stationCorridors.set(station.toLowerCase(), list);
 }
-const inferCorridor = (text: string): CorridorType => {
+export const inferCorridor = (text: string): CorridorType => {
   const t = text.toLowerCase();
   if (/\bbest\b|\bbus\b|route\s*(398|496|311|a-422)/i.test(t)) return 'BEST';
   if (/western|churchgate|borivali|goregaon/.test(t)) return 'Western';
