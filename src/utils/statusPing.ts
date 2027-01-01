@@ -4,12 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+ feat/196-hinglish-status-pings
+import { formatLocalizedNumber, formatLocalizedTime, type SupportedLocale } from './localeFormat';
+
 import {
   formatLocalizedTime,
   type SupportedLocale,
 } from './localeFormat';
+ main
 
-export type PingTone = 'casual' | 'formal';
+export type PingTone = 'casual' | 'formal' | 'hinglish';
 export type PingFormat = 'whatsapp' | 'slack' | 'sms';
 export type PingLanguage = 'en' | 'mr' | 'hi';
 
@@ -47,12 +51,12 @@ export interface SmsSegmentInfo {
 }
 
 interface PingCopy {
-  heading: Record<PingTone, string>;
-  smsPrefix: Record<PingTone, string>;
+  heading: Record<Exclude<PingTone, 'hinglish'>, string>;
+  smsPrefix: Record<Exclude<PingTone, 'hinglish'>, string>;
   timeLabel: string;
   statusLabel: string;
-  actionLabel: Record<PingTone, string>;
-  whatsappActionPrefix: Record<PingTone, string>;
+  actionLabel: Record<Exclude<PingTone, 'hinglish'>, string>;
+  whatsappActionPrefix: Record<Exclude<PingTone, 'hinglish'>, string>;
   departureLabel: string;
   advisoryLabel: string;
   alertsLabel: string;
@@ -294,11 +298,37 @@ export function truncateGraphemeSafe(
   return `${result.trimEnd()}${suffix}`;
 }
 
+ feat/196-hinglish-status-pings
+function hinglishStatus(verdict: string): string {
+  switch (verdict) {
+    case 'NO IMPACT': return 'Route clear hai';
+    case 'MINOR DELAY': return 'Thoda delay hai';
+    case 'REROUTE NEEDED': return 'Dusra route lena padega';
+    default: return verdict;
+  }
+}
+
+
+ main
 /** Builds the ready-to-send message for one channel in the chosen tone and language. */
 export function formatStatusPing(
   d: PingDetails,
   format: PingFormat,
   tone: PingTone,
+ feat/196-hinglish-status-pings
+  selection: PingLanguage | SupportedLocale = 'en',
+): string {
+  // Locale callers request formatted times. Language-only callers supply display-ready times.
+  const language = selection === 'hi-IN' ? 'hi' : selection === 'mr-IN' ? 'mr' : selection === 'en-IN' ? 'en' : selection;
+  const locale = selection === 'en' || selection === 'mr' || selection === 'hi' ? undefined : selection;
+  if (locale) {
+    d = {
+      ...d,
+      travelTime: formatLocalizedTime(d.travelTime, locale) || d.travelTime,
+      departure: d.departure ? formatLocalizedTime(d.departure, locale) || d.departure : undefined,
+    };
+  }
+
   languageOrLocale: PingLanguage | SupportedLocale = 'en',
 ): string {
   const isLocale =
@@ -314,6 +344,7 @@ export function formatStatusPing(
     ? languageOrLocale as SupportedLocale
     : undefined;
 
+ main
   const copy = PING_COPY[language];
 
   const travelTime = locale
@@ -327,6 +358,30 @@ export function formatStatusPing(
     : undefined;
 
   const route = `${d.origin} → ${d.destination}`;
+  if (tone === 'hinglish') {
+    const status = `${hinglishStatus(d.verdict)} (${d.delay})`;
+    const departure = d.departure ? `${d.departure} ko niklo.` : '';
+    if (format === 'sms') {
+      // Keep complete timings and route codes. Drop optional text as a unit.
+      const summary = `${d.origin}->${d.destination} ${d.travelTime}: ${status}.`;
+      const parts = [summary, departure, d.action.replace(/—/g, '-')].filter(Boolean);
+      while (parts.length > 1 && getSmsSegmentInfo(parts.join(' ')).exceedsSingleSegment) parts.pop();
+      const text = parts.join(' ');
+      if (!getSmsSegmentInfo(text).exceedsSingleSegment) return text;
+      const fallback = `${d.travelTime}: ${status}.`;
+      const { limit, encoding } = getSmsSegmentInfo(fallback);
+      return truncateGraphemeSafe(fallback, limit, encoding);
+    }
+    const slack = format === 'slack';
+    return [
+      `${slack ? ':train:' : '🚆'} *${route}* | ${d.travelTime}`,
+      `${slack ? '•' : '⏱️'} ${status}`,
+      `${slack ? '•' : '✅'} *Ab kya karein?* ${d.action}`,
+      ...(departure ? [`${slack ? '•' : '🕒'} ${departure}`] : []),
+      ...d.advisories.map((a) => `${slack ? '•' : '⚠️'} *Dhyaan rahe:* ${a}`),
+    ].join('\n');
+  }
+
   const heading = copy.heading[tone];
   const verdict = copy.verdicts[d.verdict] ?? d.verdict;
   const action = copy.actions[d.action] ?? d.action;
@@ -335,10 +390,15 @@ export function formatStatusPing(
     const core = `${copy.smsPrefix[tone]} ${d.origin}->${d.destination} ${travelTime}: ${verdict} (${d.delay}).`;
 
     const extras = [
+ feat/196-hinglish-status-pings
+      d.departure ? `${copy.leaveLabel} ${d.departure}.` : '',
+      d.advisories.length ? `${copy.alertsLabel}: ${formatLocalizedNumber(d.advisories.length, locale ?? 'en-IN')}.` : '',
+
       departure ? `${copy.leaveLabel} ${departure}.` : '',
       d.advisories.length
         ? `${copy.alertsLabel}: ${d.advisories.length}.`
         : '',
+ main
       action,
     ].filter(Boolean);
 
@@ -364,6 +424,10 @@ export function formatStatusPing(
 
     const tail = normalized.slice(normalizedCore.length);
     const remaining = fullInfo.limit - coreUnits;
+ feat/196-hinglish-status-pings
+    const trimmedTail = remaining > 4 ? truncateGraphemeSafe(tail, remaining, fullInfo.encoding) : '';
+    return trimmedTail.length > 3 ? `${normalizedCore}${trimmedTail}` : normalizedCore;
+
 
     const trimmedTail =
       remaining > 4
@@ -373,11 +437,19 @@ export function formatStatusPing(
     return trimmedTail.length > 3
       ? `${normalizedCore}${trimmedTail}`
       : normalizedCore;
+ main
   }
 
   if (format === 'slack') {
     return [
       `:train: *${heading}: ${route}*`,
+ feat/196-hinglish-status-pings
+      `• *${copy.timeLabel}:* ${d.travelTime}`,
+      `• *${copy.statusLabel}:* ${verdict} (${d.delay})`,
+      `• *${copy.actionLabel[tone]}:* ${action}`,
+      ...(d.departure ? [`• *${copy.departureLabel}:* ${d.departure}`] : []),
+      ...d.advisories.map((a) => `• *${copy.advisoryLabel}:* ${a}`),
+
       `• *${copy.timeLabel}:* ${travelTime}`,
       `• *${copy.statusLabel}:* ${verdict} (${d.delay})`,
       `• *${copy.actionLabel[tone]}:* ${action}`,
@@ -387,17 +459,25 @@ export function formatStatusPing(
       ...d.advisories.map(
         (a) => `• *${copy.advisoryLabel}:* ${a}`,
       ),
+ main
     ].join('\n');
   }
 
   return [
     `🚆 *${heading}*`,
+ feat/196-hinglish-status-pings
+    `📍 ${copy.atConnector(route, d.travelTime)}`,
+    `⏱️ *${verdict}* (${d.delay})`,
+    `✅ ${copy.whatsappActionPrefix[tone]}${action}`,
+    ...(d.departure ? [`🕒 ${copy.departureLabel}: ${d.departure}`] : []),
+
     `📍 ${copy.atConnector(route, travelTime)}`,
     `⏱️ *${verdict}* (${d.delay})`,
     `✅ ${copy.whatsappActionPrefix[tone]}${action}`,
     ...(departure
       ? [`🕒 ${copy.departureLabel}: ${departure}`]
       : []),
+ main
     ...d.advisories.map((a) => `⚠️ ${a}`),
   ].join('\n');
 }
