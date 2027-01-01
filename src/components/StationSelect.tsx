@@ -19,6 +19,7 @@ export interface StationSelectProps {
   value: string;
   options: readonly string[];
   onChange: (station: string) => void;
+  label?: string;
   placeholder?: string;
   defaultOpen?: boolean;
 }
@@ -28,7 +29,12 @@ export const StationSelect: React.FC<StationSelectProps> = ({
   value,
   options,
   onChange,
+ fix/station-autocomplete-outside-click
+  label,
+  placeholder = 'Select or search station...',
+
   placeholder,
+ main
   defaultOpen = false,
 }) => {
   const { t } = useI18n();
@@ -135,9 +141,7 @@ export const StationSelect: React.FC<StationSelectProps> = ({
     if (event.key === 'Enter') {
       event.preventDefault();
       const candidate = visibleOptions[highlightedIndex];
-      if (candidate) {
-        commitSelection(candidate);
-      }
+      if (candidate) commitSelection(candidate);
       return;
     }
 
@@ -149,9 +153,7 @@ export const StationSelect: React.FC<StationSelectProps> = ({
       return;
     }
 
-    if (event.key === 'Tab') {
-      closeDropdown();
-    }
+    if (event.key === 'Tab') closeDropdown();
   };
 
   const activeOptionId =
@@ -161,6 +163,7 @@ export const StationSelect: React.FC<StationSelectProps> = ({
 
   return (
     <div ref={containerRef} className="relative">
+      {label && <label htmlFor={id} className="block text-xs font-semibold text-slate-400 mb-1">{label}</label>}
       <div className="relative flex items-center">
         <input
           ref={inputRef}
@@ -171,6 +174,7 @@ export const StationSelect: React.FC<StationSelectProps> = ({
           aria-expanded={isOpen}
           aria-controls={listboxId}
           aria-activedescendant={activeOptionId}
+          aria-label={label}
           autoComplete="off"
           value={displayValue}
           placeholder={resolvedPlaceholder}

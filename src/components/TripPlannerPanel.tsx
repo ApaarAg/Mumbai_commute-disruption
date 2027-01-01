@@ -300,9 +300,13 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
               className="grid grid-cols-1 sm:grid-cols-[1fr,auto,1fr] gap-3 items-center"
             >
               <div>
+ fix/station-autocomplete-outside-click
+
                 <label htmlFor="trip-origin" className="block text-xs font-semibold text-slate-400 mb-1">{t('planner.fields.originLabel')}</label>
+ main
                 <StationSelect
                   id="trip-origin"
+                  label="Origin Station"
                   value={origin}
                   options={stationOptions}
                   onChange={(station) => {
@@ -326,9 +330,13 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
               </div>
 
               <div>
+ fix/station-autocomplete-outside-click
+
                 <label htmlFor="trip-destination" className="block text-xs font-semibold text-slate-400 mb-1">{t('planner.fields.destinationLabel')}</label>
+ main
                 <StationSelect
                   id="trip-destination"
+                  label="Destination Station"
                   value={destination}
                   options={stationOptions}
                   onChange={(station) => {
@@ -466,7 +474,7 @@ export const TripPlannerPanel: React.FC<TripPlannerPanelProps> = ({
                     onClick={() => { onSelectTrip(sch); setTravelTime(sch.adjustedDeparture); }}
                     className={`p-4 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between space-y-3 ${
                       isSelected 
-                        ? 'bg-indigo-950/60 border-indigo-500 ring-2 ring-indigo-500/40 shadow-xl' 
+                        ? 'bg-indigo-950/60 border-indigo-500 ring-2 ring-indigo-500/40 shadow-xl'
                         : 'bg-[#0b0f19] border-slate-800 hover:bg-slate-900'
                     }`}
                   >
