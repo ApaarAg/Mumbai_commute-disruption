@@ -19,7 +19,8 @@ import {
 } from 'lucide-react';
 import { AnalysisResult, TimeShiftOption } from '../types/commute';
 import { RouteStatusBadge, ServiceTypeBadge } from './BestRouteBadges';
-import { createDepartureReminderIcs, formatWhatsAppSummary } from '../services/commuteAnalyzer';
+import { formatWhatsAppSummary } from '../services/commuteAnalyzer';
+import { createDepartureReminderIcs } from '../utils/icsExport';
 import { getDepartureReminderTime, requestDepartureReminderPermission, showDepartureReminder } from '../utils/departureReminder';
 import { COPY_ERROR_MESSAGE, copyTextToClipboard } from '../utils/clipboard';
 import { downloadIcsFile } from '../utils/icsExport';
@@ -44,8 +45,22 @@ export const ShareCalendarExport: React.FC<ShareCalendarExportProps> = ({ analys
   const reminderRequest = useRef(0);
   const recommended = analysisResult.timeShifts.find(option => option.isBestWindow) ?? selectedTimeShift ?? analysisResult.timeShifts[0] ?? { label: 'Selected departure', departureTime };
   const disruptionReason = analysisResult.matchedAlerts[0]?.rawText ?? analysisResult.explanation;
+ fix/49-whatsapp-share-encoding
   const shareInput = { origin, destination, departureTime: selectedTimeShift?.departureTime ?? departureTime, recommendedWindow: { label: recommended.label, departureTime: recommended.departureTime }, disruptionReason };
   const shareMessage = `${formatWhatsAppSummary(shareInput)}\n\nOpen this commute: ${buildRouteShareUrl(origin, destination, shareInput.departureTime)}`;
+
+  const shareInput = {
+    origin,
+    destination,
+    departureTime: selectedTimeShift?.departureTime ?? departureTime,
+    recommendedWindow: {
+      label: recommended.label,
+      departureTime: recommended.departureTime,
+      ...('arrivalTime' in recommended && recommended.arrivalTime ? { arrivalTime: recommended.arrivalTime } : {}),
+    },
+    disruptionReason,
+  };
+ main
 
   const copyWhatsAppSummary = async () => {
     setShareCopyError('');
