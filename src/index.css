@@ -59,6 +59,10 @@
   border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
+ feat/131-smart-shift-suggestion
+/* Respect reduced motion preferences. */
+
+ main
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse {
     animation: none;

@@ -13,6 +13,7 @@ import {
   Sparkles,
   ArrowRight,
   BookmarkPlus,
+  RotateCcw,
   X
 } from 'lucide-react';
 import { SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK } from '../services/commuteAnalyzer';
@@ -52,6 +53,7 @@ interface OverviewWorkbenchProps {
   onStepRequestHandled?: () => void;
   weatherMode: WeatherMode;
   setWeatherMode: (mode: WeatherMode) => void;
+  onResetWorkbench?: () => void;
 }
 
 export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
@@ -80,6 +82,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   onStepRequestHandled,
   weatherMode,
   setWeatherMode,
+  onResetWorkbench,
 }) => {
   const { t } = useI18n();
   const originHub = getWaterloggingHubInfo(origin, weatherMode);
@@ -157,6 +160,17 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
             >
               {t('workbench.quickPacks.bestFeeder')}
             </button>
+            {onResetWorkbench && (
+              <button
+                type="button"
+                onClick={onResetWorkbench}
+                aria-label="Reset workbench to defaults"
+                className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[#1f2937] hover:bg-rose-950/60 text-rose-300 border border-slate-700 hover:border-rose-700/60 transition-colors inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              >
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                <span>Reset Workbench</span>
+              </button>
+            )}
           </div>
         </div>
 

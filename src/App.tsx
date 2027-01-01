@@ -22,9 +22,18 @@ import { formatDebugSnapshotJson } from './utils/debugSnapshot';
 import { workspaceShortcut } from './utils/workspaceAccessibility';
 import { routeStatus } from './utils/routeStatus';
 import { areSameStation } from './utils/stationSelect';
+import {
+  createDefaultPlannerSnapshot,
+  PlannerSnapshot,
+  UNDO_TOAST_DURATION_MS,
+} from './utils/workbenchReset';
 import { OverviewWorkbench } from './components/OverviewWorkbench';
 import { ErrorBoundary } from './components/ErrorBoundary';
+ feat/131-smart-shift-suggestion
+import { UndoToast } from './components/UndoToast';
+
 import { I18nProvider, useI18n } from './i18n/I18nContext';
+ main
 
 // Secondary tabs load on first visit; the Route Workbench stays in the main bundle.
 const TransitMapView = lazy(() => import('./components/TransitMapView').then((m) => ({ default: m.TransitMapView })));
@@ -86,6 +95,8 @@ function AppShell() {
   const [selectedTrip, setSelectedTrip] = useState<ScheduleRow | null>(null);
   const [plannerStepRequest, setPlannerStepRequest] = useState<{ step: number; nonce: number } | null>(null);
   const plannerStepNonceRef = useRef(0);
+  const [undoSnapshot, setUndoSnapshot] = useState<PlannerSnapshot | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
 
   const handleSwapStations = () => {
     setOrigin(destination);
@@ -110,7 +121,13 @@ function AppShell() {
   }, [origin, destination]);
 
   const messageTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(messageTimer.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(messageTimer.current);
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+  }, []);
 
   const announce = (message: string, explicit = false) => {
     window.clearTimeout(messageTimer.current);
@@ -218,19 +235,68 @@ function AppShell() {
     setActiveView(1);
   };
 
+  const clearUndoToast = () => {
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setUndoSnapshot(null);
+  };
+
+  const applyPlannerSnapshot = (snapshot: PlannerSnapshot) => {
+    setOrigin(snapshot.origin);
+    setDestination(snapshot.destination);
+    setTravelTime(snapshot.travelTime);
+    setBufferMinutes(snapshot.bufferMinutes);
+    setModeFilter(snapshot.modeFilter);
+    setRawAdvisoriesText(snapshot.rawAdvisoriesText);
+    setWeatherMode(snapshot.weatherMode);
+    setSelectedTimeShift(snapshot.selectedTimeShift);
+    setSelectedTrip(snapshot.selectedTrip);
+  };
+
   const handleResetPlanner = () => {
-    setOrigin('Bhandup');
-    setDestination('CSMT');
-    setTravelTime('12:30 PM');
-    setBufferMinutes(30);
-    setModeFilter('All');
-    setRawAdvisoriesText(SUNDAY_MEGA_BLOCK_PACK);
-    setWeatherMode('normal');
-    setSelectedTimeShift(null);
-    setSelectedTrip(null);
+    clearUndoToast();
+    applyPlannerSnapshot(createDefaultPlannerSnapshot(SUNDAY_MEGA_BLOCK_PACK));
     setPlannerStepRequest(null);
     setActiveView(1);
     setAnnouncement(t('app.announcements.plannerReset'));
+  };
+
+ feat/131-smart-shift-suggestion
+  const handleResetWorkbench = () => {
+    const previousState: PlannerSnapshot = {
+      origin,
+      destination,
+      travelTime,
+      bufferMinutes,
+      modeFilter,
+      weatherMode,
+      rawAdvisoriesText,
+      selectedTimeShift,
+      selectedTrip,
+    };
+
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+    }
+
+    applyPlannerSnapshot(createDefaultPlannerSnapshot(SUNDAY_MEGA_BLOCK_PACK));
+    setPlannerStepRequest(null);
+    setUndoSnapshot(previousState);
+    announce('Workbench reset to defaults. Undo available for 5 seconds.', true);
+
+    undoTimerRef.current = window.setTimeout(() => {
+      setUndoSnapshot(null);
+      undoTimerRef.current = null;
+    }, UNDO_TOAST_DURATION_MS);
+  };
+
+  const handleUndoReset = () => {
+    if (!undoSnapshot) return;
+    applyPlannerSnapshot(undoSnapshot);
+    clearUndoToast();
+    announce('Previous workbench state restored.', true);
   };
 
   const localizedTabSkeleton = (
@@ -240,6 +306,7 @@ function AppShell() {
       <div className="h-64 rounded-2xl bg-white/10" />
     </div>
   );
+ main
 
   return (
       <div className="min-h-screen bg-[#0b0f19] text-slate-100 antialiased font-sans pb-24 selection:bg-indigo-500 selection:text-white print:min-h-0 print:bg-white print:text-slate-900 print:pb-0">
@@ -341,6 +408,7 @@ function AppShell() {
               resultsFocusTrigger={resultsFocusTrigger}
               weatherMode={weatherMode}
               setWeatherMode={setWeatherMode}
+              onResetWorkbench={handleResetWorkbench}
               onJumpView={(v) => setActiveView(v)}
               selectedTrip={selectedTrip}
               onSelectTrip={(trip) => { setSelectedTrip(trip); setTravelTime(trip.adjustedDeparture); }}
@@ -439,6 +507,14 @@ function AppShell() {
             {t('app.copyDebugState')}
           </button>
         </footer>
+
+        {undoSnapshot && (
+          <UndoToast
+            message="Workbench reset to defaults."
+            onUndo={handleUndoReset}
+            onDismiss={clearUndoToast}
+          />
+        )}
       </div>
   );
 }
