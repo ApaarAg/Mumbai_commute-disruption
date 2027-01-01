@@ -9,7 +9,7 @@ export interface RouteQueryState {
   weatherMode: WeatherMode;
 }
 
-const DEFAULT_ROUTE: RouteQueryState = {
+export const DEFAULT_ROUTE: RouteQueryState = {
   origin: 'Bhandup',
   destination: 'CSMT',
   travelTime: '12:30 PM',
